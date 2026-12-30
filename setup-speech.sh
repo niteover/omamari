@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 
 here="$(dirname "$(readlink -f "$0")")"
-home="${XDG_DATA_HOME:-$HOME/.local/share}/omari"
+home="${XDG_DATA_HOME:-$HOME/.local/share}/omamari"
 model="$home/supertonic-3-tts-int8"
 from="https://huggingface.co/csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11/resolve/cca5a0e6c96e1d2c720986bf7e75fcc81dee3ae4"
 mkdir -p "$model"

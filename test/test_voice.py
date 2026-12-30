@@ -322,7 +322,7 @@ class AcpEvents(unittest.TestCase):
     hook = json.loads((folder / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"][0]
     self.assertTrue(hook["hooks"][0]["failClosed"])
     self.assertIn('"ask"', hook["hooks"][0]["command"])
-    self.assertEqual(json.loads((folder / "plugin.json").read_text())["name"], "omari")
+    self.assertEqual(json.loads((folder / "plugin.json").read_text())["name"], "omamari")
     reads = re.compile(hook["matcher"])
     self.assertEqual([t for t in ("write", "edit", "run_terminal_command", "delete", "read_file", "grep") if reads.search(t)],
                      ["write", "edit", "run_terminal_command", "delete"])
@@ -374,7 +374,7 @@ class PiEvents(unittest.TestCase):
       it = link(agents.Pi, permissions="manual")
       it.prompt("one")
       if loaded:
-        it.read({"type": "extension_ui_request", "id": "a", "method": "setStatus", "statusKey": "omari"})
+        it.read({"type": "extension_ui_request", "id": "a", "method": "setStatus", "statusKey": "omamari"})
       out = it.read({"type": "response", "id": "v1", "success": True, "data": {"sessionFile": "/f"}})
       self.assertEqual(out[0]["event"], event)
       self.assertEqual(any(m["type"] == "prompt" for m in it.sent_), loaded)
@@ -586,10 +586,10 @@ class Conversation(unittest.TestCase):
       self.voice.on_recorded(self.voice.take, b"\0" * 100, True)
       self.assertEqual(self.voice.state, "transcribing")
       self.assertTrue(started.wait(5))
-      self.assertEqual(len(list(Path(folder).glob("omari-*.wav"))), 1)
+      self.assertEqual(len(list(Path(folder).glob("omamari-*.wav"))), 1)
       begun = time.monotonic()
       self.voice.on_command({"do": "lock", "locked": True})
-      self.assertEqual(list(Path(folder).glob("omari-*.wav")), [])
+      self.assertEqual(list(Path(folder).glob("omamari-*.wav")), [])
       event = self.voice.events.get(timeout=5)
       self.assertLess(time.monotonic() - begun, 1)
       self.assertEqual(done, [False])
@@ -1146,7 +1146,7 @@ class Process(unittest.TestCase):
   def test_the_backend_cleans_up_when_the_shell_ends_it(self):
     with tempfile.TemporaryDirectory() as folder:
       env = {**os.environ, "XDG_CONFIG_HOME": folder, "XDG_STATE_HOME": folder, "XDG_DATA_HOME": folder, "XDG_RUNTIME_DIR": folder}
-      old, recent = Path(folder) / "omari-old.wav", Path(folder) / "omari-new.wav"
+      old, recent = Path(folder) / "omamari-old.wav", Path(folder) / "omamari-new.wav"
       old.touch()
       recent.touch()
       os.utime(old, (0, 0))
@@ -1181,10 +1181,10 @@ class Dictation(unittest.TestCase):
 
 
 class Shortcuts(unittest.TestCase):
-  HOLD = ('o.bind_hold("SUPER + Super_R", "Omari", "omarchy-shell omari hold", '
-          'nil, "omarchy-shell omari release", { ignore_mods = true, non_consuming = true })\n')
-  PRESS = ('o.bind_hold("SUPER + ALT + A", "Omari", "omarchy-shell omari press", '
-           'nil, "omarchy-shell omari release")\n')
+  HOLD = ('o.bind_hold("SUPER + Super_R", "Omamari", "omarchy-shell omamari hold", '
+          'nil, "omarchy-shell omamari release", { ignore_mods = true, non_consuming = true })\n')
+  PRESS = ('o.bind_hold("SUPER + ALT + A", "Omamari", "omarchy-shell omamari press", '
+           'nil, "omarchy-shell omamari release")\n')
 
   def setUp(self):
     folder = tempfile.TemporaryDirectory()
@@ -1221,7 +1221,7 @@ class Shortcuts(unittest.TestCase):
     self.assertIn(self.PRESS, readme)
 
   def test_only_the_keys_change(self):
-    text = "-- mine\n" + self.HOLD.replace("\"Omari\"", "\"Talk\"") + "o.bind('F1', 'x', 'y')\n"
+    text = "-- mine\n" + self.HOLD.replace("\"Omamari\"", "\"Talk\"") + "o.bind('F1', 'x', 'y')\n"
     self.assertEqual(shortcuts.changed(text, "CTRL + Control_R"), text.replace("SUPER + Super_R", "CTRL + Control_R"))
     self.assertEqual(shortcuts.changed(text, ""), "-- mine\no.bind('F1', 'x', 'y')\n")
 
@@ -1236,7 +1236,7 @@ class Shortcuts(unittest.TestCase):
 
   def test_lines_of_another_shape_are_left_alone(self):
     with self.assertRaises(shortcuts.Refused):
-      shortcuts.changed('o.bind("F9", "x", "omarchy-shell omari press")\n', "F10")
+      shortcuts.changed('o.bind("F9", "x", "omarchy-shell omamari press")\n', "F10")
     self.assertIn("F10", shortcuts.changed("-- " + self.PRESS, "F10"))
 
   def test_keys_in_use_are_refused_by_name(self):

@@ -302,11 +302,11 @@ Item {
   readonly property alias bubble: bubble
 
   // Every three minutes: is there anything worth saying.
-  Process { id: watch; command: ["timeout", "60", root.directory + "bin/omari", "watch"] }
+  Process { id: watch; command: ["timeout", "60", root.directory + "bin/omamari", "watch"] }
   Timer { interval: 180000; repeat: true; running: root.widgets > 0; onTriggered: if (!watch.running) watch.running = true }
 
   IpcHandler {
-    target: "omari"
+    target: "omamari"
     enabled: root.widgets > 0
     function press(): void { root.press() }
     function hold(): void { root.hold() }

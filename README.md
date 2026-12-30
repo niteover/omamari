@@ -1,8 +1,8 @@
-# Omari
+# Omamari
 
 [Русский](README.ru.md)
 
-An assistant for computers running [Omarchy](https://omarchy.org). Say or type what you need in plain words: open an app, find a file, see what's filling the disk. She does it and answers. Mari for short.
+An assistant for computers running [Omarchy](https://omarchy.org). Say or type what you need in plain words: open an app, find a file, see what's filling the disk. She does it and answers. Her name is Mari.
 
 A fork of [Omaracle](https://github.com/SimonSchubert/omaracle) by Simon Schubert, who made the voice call and the link to Claude. This one adds text chat, a character, memory, morning and night routines, and a new look.
 
@@ -28,7 +28,7 @@ When something looks risky she shows exactly what she's about to do and waits fo
 
 ### Remembers
 
-"Remember that I take my tea without sugar." "What do you remember?" "Forget the tea." It's all in a plain file, `~/.config/omari/memory.md`, which you can open and edit.
+"Remember that I take my tea without sugar." "What do you remember?" "Forget the tea." It's all in a plain file, `~/.config/omamari/memory.md`, which you can open and edit.
 
 ### Morning and night
 
@@ -42,7 +42,7 @@ She warns you when the battery is low, the disk is filling up, or a Claude chat 
 
 Voice, speed, when to read aloud, and whether she speaks up on her own.
 
-<img src="assets/en/settings.webp" width="620" alt="Omari's settings">
+<img src="assets/en/settings.webp" width="620" alt="Omamari's settings">
 
 ## What you need
 
@@ -53,22 +53,22 @@ Voice, speed, when to read aloud, and whether she speaks up on her own.
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/niteover/omarchy-omari.git --enable
+omarchy plugin add https://github.com/niteover/omamari.git --enable
 ```
 
 Add the keys to `~/.config/hypr/bindings.lua`:
 
 ```lua
 hl.unbind("SUPER + D")
-o.bind_hold("SUPER + D", "Omari voice", "omarchy-shell omari press", nil, "omarchy-shell omari release")
-o.bind("SUPER + ALT + D", "Omari text", "omarchy-shell omari write")
+o.bind_hold("SUPER + D", "Omamari voice", "omarchy-shell omamari press", nil, "omarchy-shell omamari release")
+o.bind("SUPER + ALT + D", "Omamari text", "omarchy-shell omamari write")
 ```
 
 You can also pick the voice key without editing files: click her icon on the bar, open the settings and press "choose keys". They write a line like one of these, for Right Super or for ordinary keys:
 
 ```lua
-o.bind_hold("SUPER + Super_R", "Omari", "omarchy-shell omari hold", nil, "omarchy-shell omari release", { ignore_mods = true, non_consuming = true })
-o.bind_hold("SUPER + ALT + A", "Omari", "omarchy-shell omari press", nil, "omarchy-shell omari release")
+o.bind_hold("SUPER + Super_R", "Omamari", "omarchy-shell omamari hold", nil, "omarchy-shell omamari release", { ignore_mods = true, non_consuming = true })
+o.bind_hold("SUPER + ALT + A", "Omamari", "omarchy-shell omamari press", nil, "omarchy-shell omamari release")
 ```
 
 To check: press Super + Alt + D and type "hi".
@@ -84,21 +84,21 @@ She answers in the language you use. Her windows are translated into English, Ru
 Install the voice, 190 MB, it takes `uv`. It doesn't speak Chinese yet, but knows the other languages listed above.
 
 ```sh
-~/.config/omarchy/plugins/niteover.omari/setup-speech.sh
+~/.config/omarchy/plugins/niteover.omamari/setup-speech.sh
 ```
 
 Russian has six more invented voices, about 1.5 GB. They're used when Omarchy is set to Russian, and installing them takes `uv` and `ffmpeg`. You can listen to them first in the `golosa` folder. They were made by a program and belong to no real person.
 
 ```sh
-~/.config/omarchy/plugins/niteover.omari/voices.sh
+~/.config/omarchy/plugins/niteover.omamari/voices.sh
 omarchy restart shell
 ```
 
-Once downloaded, speech works offline. Omari herself doesn't: Claude does her thinking.
+Once downloaded, speech works offline. Mari herself doesn't: Claude does her thinking.
 
 ## Character
 
-It's described in `persona.md` inside the plugin. To change it, copy it to `~/.config/omari/persona.md`: yours comes first. Updates leave your file alone.
+It's described in `persona.md` inside the plugin. To change it, copy it to `~/.config/omamari/persona.md`: yours comes first. Updates leave your file alone.
 
 ## What leaves your computer
 
@@ -109,22 +109,22 @@ Your default agent, normally Claude, receives your words, her memory notes and w
 - **Super + D does nothing.** Check the keys in `bindings.lua` and run `omarchy restart shell`.
 - **She can't hear you.** A dictation app has to be chosen in Omarchy: Setup, Defaults, Dictation.
 - **She only answers in text.** No voice is installed, see above, or reading aloud is off in settings.
-- **Anything else.** Open an [issue](https://github.com/niteover/omarchy-omari/issues) with your Omarchy version and a screenshot.
+- **Anything else.** Open an [issue](https://github.com/niteover/omamari/issues) with your Omarchy version and a screenshot.
 
 ## Update
 
 ```sh
-omarchy plugin update niteover.omari
+omarchy plugin update niteover.omamari
 omarchy restart shell
 ```
 
 ## Uninstall
 
 ```sh
-omarchy plugin remove niteover.omari
+omarchy plugin remove niteover.omamari
 ```
 
-Her memory and character stay in `~/.config/omari`, the voices in `~/.local/share/omari` and `~/.local/share/omari-shtorm` and her notes to herself in `~/.local/state/omari`. Remove those and the keys in `bindings.lua` yourself.
+Her memory and character stay in `~/.config/omamari`, the voices in `~/.local/share/omamari` and `~/.local/share/omamari-shtorm` and her notes to herself in `~/.local/state/omamari`. Remove those and the keys in `bindings.lua` yourself.
 
 ## Goes well with
 

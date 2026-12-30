@@ -1,4 +1,4 @@
-"""The words Omari itself understands and says, in every language it is translated to.
+"""The words Omamari itself understands and says, in every language it is translated to.
 
 A yes counts only in the language the question is asked in, a no in any. No word may be a yes in one language and a no in another.
 """

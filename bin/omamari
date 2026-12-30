@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Руки Омари: память, ритуалы, редкие замечания."""
+"""Руки Мари: память, ритуалы, редкие замечания."""
 import fcntl
 import glob
 import json
@@ -15,8 +15,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 HOME = Path.home()
-MEMORY = HOME / ".config/omari/memory.md"
-STATE = HOME / ".local/state/omari"
+MEMORY = HOME / ".config/omamari/memory.md"
+STATE = HOME / ".local/state/omamari"
 SAID = STATE / "said.log"
 MOST_LINES, MOST_LETTERS = 60, 300
 # Замечания: не чаще трёх в день, с перерывом полтора часа, ночью тишина.
@@ -313,7 +313,7 @@ def quiet_reason():
   """Почему сейчас нельзя подавать голос."""
   if shell_json("lock", "status").get("locked") is not False:
     return "the screen is locked"
-  if shell("omari", "status") != "idle":
+  if shell("omamari", "status") != "idle":
     return "busy talking"
   if dnd():
     return "do not disturb is on"
@@ -330,7 +330,7 @@ def quiet_reason():
 
 
 def speak(text):
-  shell("omari", "remark", text)
+  shell("omamari", "remark", text)
   STATE.mkdir(parents=True, exist_ok=True)
   lines = SAID.read_text().splitlines()[-49:] if SAID.exists() else []
   save(SAID, "\n".join(lines + [f"{now():%d.%m.%Y %H:%M} {text}"]) + "\n")
@@ -423,7 +423,7 @@ def hush(args):
     state = load("watch.json")
     word = args[0] if args else "3"
     if word == "off":
-      state["off"], answer = True, "No more remarks until asked back (omari quiet on)."
+      state["off"], answer = True, "No more remarks until asked back (omamari quiet on)."
     elif word == "on":
       state.pop("off", None)
       state["quiet_until"], answer = 0, "Remarks are on again."
@@ -438,11 +438,11 @@ def hush(args):
     return answer
 
 
-HELP = """omari remember "fact" | forget "part of a line" | memory
-omari morning | night
-omari said            recent remarks
-omari quiet HOURS|off|on|state   no remarks
-omari watch [--dry]   the check the timer runs"""
+HELP = """omamari remember "fact" | forget "part of a line" | memory
+omamari morning | night
+omamari said            recent remarks
+omamari quiet HOURS|off|on|state   no remarks
+omamari watch [--dry]   the check the timer runs"""
 
 
 def main():

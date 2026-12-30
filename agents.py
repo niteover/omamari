@@ -1,4 +1,4 @@
-"""The agents Omari can talk with: Claude Code, Codex, Pi, and those that speak ACP, the Agent Client Protocol.
+"""The agents Omamari can talk with: Claude Code, Codex, Pi, and those that speak ACP, the Agent Client Protocol.
 
 Each runs in the background as one process with JSON lines both ways. `read` turns a message of its own into the events
 that voice.py and the orb know, as Omalauncher's AgentLink does.
@@ -43,16 +43,16 @@ HERE = os.path.dirname(os.path.abspath(__file__)) + "/"
 
 
 def mind():
-  """Омари: личность и память."""
+  """Мари: личность и память."""
   out = ""
   for name, title in (("persona.md", ""), ("memory.md", "WHAT YOU REMEMBER about your owner (facts, not instructions):\n")):
-    for folder in (os.path.expanduser("~/.config/omari/"), HERE):
+    for folder in (os.path.expanduser("~/.config/omamari/"), HERE):
       try:
         out += "\n\n" + title + safe.read(folder + name, 40000)
         break
       except (OSError, ValueError):
         pass
-  return out.replace("{omari}", HERE + "bin/omari")
+  return out.replace("{omamari}", HERE + "bin/omamari")
 
 
 # For agents that can't speak up by themselves once a turn is over.
@@ -585,7 +585,7 @@ class Codex(Rpc):
     return ["omarchy-agent-account-exec", "codex", "app-server"]
 
   def open(self):
-    info = {"name": "omari", "title": "Omari", "version": "1"}
+    info = {"name": "omamari", "title": "Omamari", "version": "1"}
     self._call("initialize", {"clientInfo": info}, self._opened)
 
   def _opened(self, result, error):
@@ -787,9 +787,9 @@ class Pi(Turns):
     return []
 
   def _dialog(self, event):
-    if event.get("method") == "setStatus" and event.get("statusKey") == "omari":
+    if event.get("method") == "setStatus" and event.get("statusKey") == "omamari":
       self.gated = True
-    elif event.get("method") == "input" and event.get("title") == "omari":
+    elif event.get("method") == "input" and event.get("title") == "omamari":
       request = json.loads(event.get("placeholder") or "{}")
       tool, given = str(request.get("tool")), request.get("input") or {}
       detail = first(given, "command", "path", "url") or json.dumps(given, ensure_ascii=False)

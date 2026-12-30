@@ -14,7 +14,7 @@ Column {
   readonly property var strings: voice.strings
   // The invented Russian voices, once voices.sh has put them there.
   readonly property bool golosa: ready.loaded && Commons.I18n.language.indexOf("ru") === 0
-  FileView { id: ready; path: Quickshell.env("HOME") + "/.local/share/omari-shtorm/ready"; printErrors: false }
+  FileView { id: ready; path: Quickshell.env("HOME") + "/.local/share/omamari-shtorm/ready"; printErrors: false }
   readonly property var now: voice.settings
 
   function set(key, value) {
@@ -172,14 +172,14 @@ Column {
     onPicked: function(value) {
       if (value.indexOf(":") > 0 || initiativeSet.running) return
       root.initiative = value
-      initiativeSet.command = [voice.directory + "bin/omari", "quiet", value]
+      initiativeSet.command = [voice.directory + "bin/omamari", "quiet", value]
       initiativeSet.running = true
     }
   }
   Process { id: initiativeSet; onExited: initiativeGet.running = true }
   Process {
     id: initiativeGet
-    command: [voice.directory + "bin/omari", "quiet", "state"]
+    command: [voice.directory + "bin/omamari", "quiet", "state"]
     stdout: StdioCollector { onStreamFinished: if (!initiativeSet.running && text.trim() !== "") root.initiative = text.trim() }
   }
   Choices {

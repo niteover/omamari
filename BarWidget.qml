@@ -6,7 +6,7 @@ import "."
 
 BarWidget {
   id: root
-  moduleName: "niteover.omari"
+  moduleName: "niteover.omamari"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 

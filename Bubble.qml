@@ -38,7 +38,7 @@ OverlayWindow {
     target: root.voice
     function onGrabbingChanged() { if (root.voice.grabbing) chat.take() }
   }
-  WlrLayershell.namespace: "omari"
+  WlrLayershell.namespace: "omamari"
   mask: Region {
     item: root.dragging || root.voice.grabbing ? everything : root.ribbon ? orb : null
     Region { item: root.cardShown ? card : null }
@@ -81,7 +81,7 @@ OverlayWindow {
   // Only written: the shell would read a file of any size.
   FileView {
     id: place
-    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omari-ribbon-place.json"
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omamari-ribbon-place.json"
     preload: false
     printErrors: false
   }

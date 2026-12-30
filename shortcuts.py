@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shows and changes Omari's shortcut where Omarchy keeps the user's own: an o.bind_hold line in ~/.config/hypr/bindings.lua.
+"""Shows and changes Omamari's shortcut where Omarchy keeps the user's own: an o.bind_hold line in ~/.config/hypr/bindings.lua.
 
   shortcuts.py show
   shortcuts.py set "SUPER + ALT + A"
@@ -21,13 +21,13 @@ BINDINGS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / 
 MODIFIERS = {"SHIFT": 1, "CTRL": 4, "ALT": 8, "SUPER": 64}
 LONE = {"Super": "SUPER", "Control": "CTRL", "Alt": "ALT", "Shift": "SHIFT"}
 # The release has no description, which keeps it out of Omarchy's list of keybindings.
-NAME = "Omari"
+NAME = "Omamari"
 # A modifier has to keep working as one.
 LONE_OPTIONS = ", { ignore_mods = true, non_consuming = true }"
 # Omarchy binds these by keycode, so that Shift doesn't change which key it is.
 CODES = {**{10 + i: str((i + 1) % 10) for i in range(10)}, 20: "minus", 21: "equal", 59: "comma", 60: "period", 61: "slash"}
 KEYS = re.compile(r"(?:(?:SUPER|CTRL|ALT|SHIFT) \+ )*(?:code:\d{1,3}|\w+)")
-LINE = re.compile(r"""^(\s*o\.bind_hold\(\s*)(["'])([^"']+)\2(.*omari (hold|press)\b.*)$""")
+LINE = re.compile(r"""^(\s*o\.bind_hold\(\s*)(["'])([^"']+)\2(.*omamari (hold|press)\b.*)$""")
 
 
 class Refused(Exception):
@@ -72,7 +72,7 @@ def same(bind, keys):
 def find(lines):
   """The indexes of the lines that bind it. Written by hand, there can be several."""
   mine = [i for i, line in enumerate(lines)
-          if re.search(r"omari (hold|press)\b", line) and not line.lstrip().startswith("--")]
+          if re.search(r"omamari (hold|press)\b", line) and not line.lstrip().startswith("--")]
   if not all(LINE.match(lines[i]) for i in mine):
     raise Refused("byhand")
   return mine
@@ -84,8 +84,8 @@ def changed(text, keys):
   mine = find(lines)
   if keys:
     kind = "hold" if lone(keys) else "press"
-    line = (f'o.bind_hold("{keys}", "{NAME}", "omarchy-shell omari {kind}", '
-            f'nil, "omarchy-shell omari release"{LONE_OPTIONS if lone(keys) else ""})')
+    line = (f'o.bind_hold("{keys}", "{NAME}", "omarchy-shell omamari {kind}", '
+            f'nil, "omarchy-shell omamari release"{LONE_OPTIONS if lone(keys) else ""})')
     at = len(lines)
     for i in mine:
       start, quote, before, rest, was = LINE.match(lines[i]).groups()

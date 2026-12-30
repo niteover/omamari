@@ -1,9 +1,9 @@
 #!/bin/bash
-# Omari's invented Russian voices. Optional: without them the standard voice from setup-speech.sh speaks.
-# Puts the Shtorm-PocketTTS-RU model (438 MB) and its libraries (about 1 GB) in ~/.local/share/omari-shtorm.
+# Omamari's invented Russian voices. Optional: without them the standard voice from setup-speech.sh speaks.
+# Puts the Shtorm-PocketTTS-RU model (438 MB) and its libraries (about 1 GB) in ~/.local/share/omamari-shtorm.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-home=~/.local/share/omari-shtorm
+home=~/.local/share/omamari-shtorm
 from=https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU/resolve/33f6c328d62c4da5c1227bbe081e89b574a6183a
 for need in uv ffmpeg curl; do command -v "$need" >/dev/null || { echo "Missing program: $need"; exit 1; }; done
 mkdir -p "$home/golosa"

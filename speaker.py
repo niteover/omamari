@@ -136,7 +136,7 @@ class Speaker:
 
   def start(self, rate):
     command = ["pw-cat", "--playback", "--raw", "--rate", str(rate), "--channels", "1", "--format", "f32"]
-    sink = os.environ.get("OMARI_SINK")
+    sink = os.environ.get("OMAMARI_SINK")
     if sink:
       command += ["--target", sink]
     return subprocess.Popen(command + ["-"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)

@@ -1,4 +1,4 @@
-"""Придуманные голоса Омари: модель Shtorm-PocketTTS-RU говорит голосом образца из golosa/.
+"""Придуманные голоса Мари: модель Shtorm-PocketTTS-RU говорит голосом образца из golosa/.
 
 Разговор с voice.py тот же, что у speaker.py. Говорит потоком: звук идёт, пока фраза ещё считается.
 """
@@ -15,7 +15,7 @@ import warnings
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import speaker
 
-SHTORM = os.path.expanduser("~/.local/share/omari-shtorm/")
+SHTORM = os.path.expanduser("~/.local/share/omamari-shtorm/")
 # Номер в настройках. Строка: образец придуманного голоса и во сколько раз его ускорить (модель перенимает темп).
 VOICES = [
   ("4-zagadochnaya", 1.25),
@@ -30,7 +30,7 @@ HEARD = {"связ+и": "свиз+и"}
 VOWELS = "аеёиоуыэюяАЕЁИОУЫЭЮЯ"
 
 WORDS = {
-  "omarchy": "омарчи", "omari": "омари", "claude": "клод", "codex": "кодекс", "folio": "фолио", "helium": "хелиум", "telegram": "телеграм",
+  "omarchy": "омарчи", "omamari": "омари", "claude": "клод", "codex": "кодекс", "folio": "фолио", "helium": "хелиум", "telegram": "телеграм",
   "wi-fi": "вай-фай", "wifi": "вай-фай", "bluetooth": "блютус", "github": "гитхаб", "youtube": "ютуб", "threads": "тредс", "buffer": "баффер",
   "airdrop": "эйрдроп", "apple": "эпл", "iphone": "айфон", "macbook": "макбук", "macos": "мак ос", "linux": "линукс", "windows": "виндоус",
   "hyprland": "хайперлэнд", "radio": "радио", "atlas": "атлас", "discord": "дискорд", "google": "гугл", "chatgpt": "чат джипити", "obsidian": "обсидиан",
@@ -138,7 +138,7 @@ class Golos(speaker.Speaker):
     # Всё грузится сразу, пока ещё слушаем, а не когда уже пора отвечать.
     voice, speed = 0, 1
     try:
-      with open(os.path.expanduser("~/.config/omari/settings.json")) as file:
+      with open(os.path.expanduser("~/.config/omamari/settings.json")) as file:
         saved = json.load(file)
       voice, speed = int(saved.get("voice", 0)), float(saved.get("speed", 1))
     except (OSError, ValueError, TypeError):
@@ -177,7 +177,7 @@ class Golos(speaker.Speaker):
         return self.states[key]
       except Exception:
         pass
-      ready = f"/run/user/{os.getuid()}/omari-{os.getpid()}.wav"
+      ready = f"/run/user/{os.getuid()}/omamari-{os.getpid()}.wav"
       try:
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", sample, "-af", f"rubberband=tempo={key[1]}:pitchq=quality", ready], check=True, timeout=30)
         self.states[key] = engine.get_state_for_audio_prompt(ready)

@@ -38,10 +38,10 @@ RESUME_S = 12 * 3600
 SILENT_S = 180
 SILENT_TOOL_S = 900
 STOP_S = 15
-GOLOS = Path.home() / ".local/share/omari-shtorm"
-SPEECH = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "omari"
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "omari/settings.json"
-SESSION = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "omari-session.json"
+GOLOS = Path.home() / ".local/share/omamari-shtorm"
+SPEECH = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "omamari"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "omamari/settings.json"
+SESSION = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "omamari-session.json"
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
 
 
@@ -403,7 +403,7 @@ def end_process(process):
 
 def tidy():
   """Removes what a shell that ended suddenly left behind."""
-  for name, seconds in (("omari-*.wav", 600), ("omari-*.md", 24 * 3600)):
+  for name, seconds in (("omamari-*.wav", 600), ("omamari-*.md", 24 * 3600)):
     for path in RUNTIME.glob(name):
       try:
         if time.time() - path.lstat().st_mtime > seconds:
@@ -517,7 +517,7 @@ class Voice:
     return self.mouth.installed() and not self.speechless and not self.locked and not self.settings["muted"] and (self.aloud or self.settings["aloud"] == "always")
 
   def aloud_in(self, command, key):
-    """Omari's own text and its language, or the English one where the voice doesn't speak the language."""
+    """Omamari's own text and its language, or the English one where the voice doesn't speak the language."""
     lang = base(str(command.get("lang") or self.lang))
     if lang in speaker.LANGUAGES:
       return str(command.get(key) or ""), lang
@@ -659,7 +659,7 @@ class Voice:
       self.drop_transcription()
       self.settle()
     elif do == "type" and str(command.get("text") or "").strip():
-      # Напечатано в карточке самой Омари: как сказанное, но ответ текстом.
+      # Напечатано в карточке самой Мари: как сказанное, но ответ текстом.
       if self.locked:
         self.emit("error", what="locked", detail="")
         return
@@ -734,7 +734,7 @@ class Voice:
           command += ["--target", str(device)]
       except (OSError, ValueError, RuntimeError):
         pass
-    device = os.environ.get("OMARI_SOURCE")
+    device = os.environ.get("OMAMARI_SOURCE")
     if device:
       command[command.index("--target") + 1 if "--target" in command else len(command):] = \
         [device] if "--target" in command else ["--target", device]
@@ -817,7 +817,7 @@ class Voice:
     else:
       path = None
       try:
-        handle, path = tempfile.mkstemp(prefix="omari-", suffix=".wav", dir=RUNTIME)
+        handle, path = tempfile.mkstemp(prefix="omamari-", suffix=".wav", dir=RUNTIME)
         with os.fdopen(handle, "wb") as file, wave.open(file, "wb") as out:
           out.setnchannels(1)
           out.setsampwidth(2)
@@ -921,7 +921,7 @@ class Voice:
       # Arguments can be read by every user of the computer, so the words go into a file.
       tidy()
       try:
-        handle, path = tempfile.mkstemp(prefix="omari-", suffix=".md", dir=RUNTIME)
+        handle, path = tempfile.mkstemp(prefix="omamari-", suffix=".md", dir=RUNTIME)
         with open(handle, "w") as file:
           file.write(text + "\n")
         command = ["omarchy-agent", "--agent", name, "--prompt"] if self.settings["agent"] else ["omarchy-agent-prompt"]

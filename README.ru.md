@@ -1,8 +1,8 @@
-# Омари
+# Omamari
 
 [English](README.md)
 
-Помощница для компьютера с [Omarchy](https://omarchy.org). Скажи или напиши ей обычными словами, что нужно: открыть программу, найти файл, узнать, что ест место на диске. Она сделает и ответит. Коротко её зовут Мари.
+Помощница для компьютера с [Omarchy](https://omarchy.org). Скажи или напиши ей обычными словами, что нужно: открыть программу, найти файл, узнать, что ест место на диске. Она сделает и ответит. Её зовут Мари.
 
 Это форк [Omaracle](https://github.com/SimonSchubert/omaracle), автор Simon Schubert: голосовой вызов и работа с Клодом оттуда. Здесь добавлены переписка, характер, память, утро и вечер, новый вид.
 
@@ -28,7 +28,7 @@ Super + Alt + D открывает карточку. Пишешь, она отв
 
 ### Помнит
 
-«Запомни, что я пью чай без сахара». «Что ты помнишь?» «Забудь про чай». Всё лежит в обычном файле `~/.config/omari/memory.md`, его можно открыть и поправить.
+«Запомни, что я пью чай без сахара». «Что ты помнишь?» «Забудь про чай». Всё лежит в обычном файле `~/.config/omamari/memory.md`, его можно открыть и поправить.
 
 ### Утро и вечер
 
@@ -42,7 +42,7 @@ Super + Alt + D открывает карточку. Пишешь, она отв
 
 Голос, скорость, когда читать вслух, говорить ли самой.
 
-<img src="assets/ru/settings.webp" width="620" alt="Настройки Омари">
+<img src="assets/ru/settings.webp" width="620" alt="Настройки Мари">
 
 ## Что нужно
 
@@ -53,22 +53,22 @@ Super + Alt + D открывает карточку. Пишешь, она отв
 ## Установка
 
 ```sh
-omarchy plugin add https://github.com/niteover/omarchy-omari.git --enable
+omarchy plugin add https://github.com/niteover/omamari.git --enable
 ```
 
 Клавиши добавь в `~/.config/hypr/bindings.lua`:
 
 ```lua
 hl.unbind("SUPER + D")
-o.bind_hold("SUPER + D", "Омари голосом", "omarchy-shell omari press", nil, "omarchy-shell omari release")
-o.bind("SUPER + ALT + D", "Омари текстом", "omarchy-shell omari write")
+o.bind_hold("SUPER + D", "Мари голосом", "omarchy-shell omamari press", nil, "omarchy-shell omamari release")
+o.bind("SUPER + ALT + D", "Мари текстом", "omarchy-shell omamari write")
 ```
 
 Клавишу для голоса можно выбрать и без правки файлов: щёлкни по её значку на панели, открой настройки и нажми «выбрать клавиши». Они запишут одну из таких строк, для правого Super или для обычных клавиш:
 
 ```lua
-o.bind_hold("SUPER + Super_R", "Omari", "omarchy-shell omari hold", nil, "omarchy-shell omari release", { ignore_mods = true, non_consuming = true })
-o.bind_hold("SUPER + ALT + A", "Omari", "omarchy-shell omari press", nil, "omarchy-shell omari release")
+o.bind_hold("SUPER + Super_R", "Omamari", "omarchy-shell omamari hold", nil, "omarchy-shell omamari release", { ignore_mods = true, non_consuming = true })
+o.bind_hold("SUPER + ALT + A", "Omamari", "omarchy-shell omamari press", nil, "omarchy-shell omamari release")
 ```
 
 Проверка: Super + Alt + D, и напиши «привет».
@@ -84,21 +84,21 @@ o.bind_hold("SUPER + ALT + A", "Omari", "omarchy-shell omari press", nil, "omarc
 Поставь голос, он весит 190 МБ, для установки нужен `uv`. По-китайски он пока не говорит, остальные языки из списка знает.
 
 ```sh
-~/.config/omarchy/plugins/niteover.omari/setup-speech.sh
+~/.config/omarchy/plugins/niteover.omamari/setup-speech.sh
 ```
 
 Для русского есть ещё шесть придуманных голосов, около 1,5 ГБ. Они включаются, когда в Omarchy выбран русский язык, и для установки нужны `uv` и `ffmpeg`. Послушать их можно заранее в папке `golosa`. Они созданы программой, живых людей за ними нет.
 
 ```sh
-~/.config/omarchy/plugins/niteover.omari/voices.sh
+~/.config/omarchy/plugins/niteover.omamari/voices.sh
 omarchy restart shell
 ```
 
-После скачивания озвучка работает без интернета. Сама Омари без него не ответит: думает за неё Claude.
+После скачивания озвучка работает без интернета. Сама Мари без него не ответит: думает за неё Claude.
 
 ## Характер
 
-Он описан в файле `persona.md` внутри плагина. Чтобы поменять, скопируй его в `~/.config/omari/persona.md` и перепиши: твой важнее, и обновления его не тронут.
+Он описан в файле `persona.md` внутри плагина. Чтобы поменять, скопируй его в `~/.config/omamari/persona.md` и перепиши: твой важнее, и обновления его не тронут.
 
 ## Что уходит в интернет
 
@@ -109,22 +109,22 @@ omarchy restart shell
 - **Super + D ничего не делает.** Проверь клавиши в `bindings.lua` и выполни `omarchy restart shell`.
 - **Не слышит.** Программа диктовки должна быть выбрана в Omarchy: Setup, Defaults, Dictation.
 - **Отвечает только текстом.** Не поставлен голос, см. выше, или в настройках выключено чтение вслух.
-- **Другое.** Напиши в [Issues](https://github.com/niteover/omarchy-omari/issues), приложи версию Omarchy и снимок.
+- **Другое.** Напиши в [Issues](https://github.com/niteover/omamari/issues), приложи версию Omarchy и снимок.
 
 ## Обновление
 
 ```sh
-omarchy plugin update niteover.omari
+omarchy plugin update niteover.omamari
 omarchy restart shell
 ```
 
 ## Удаление
 
 ```sh
-omarchy plugin remove niteover.omari
+omarchy plugin remove niteover.omamari
 ```
 
-Останутся память и характер в `~/.config/omari`, голоса в `~/.local/share/omari` и `~/.local/share/omari-shtorm` и служебные записи в `~/.local/state/omari`. Их и клавиши из `bindings.lua` убери сам.
+Останутся память и характер в `~/.config/omamari`, голоса в `~/.local/share/omamari` и `~/.local/share/omamari-shtorm` и служебные записи в `~/.local/state/omamari`. Их и клавиши из `bindings.lua` убери сам.
 
 ## Подходит к ней
 
