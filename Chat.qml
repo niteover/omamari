@@ -151,7 +151,7 @@ BorderSurface {
         id: name
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: root.settings ? "Настройки" : "Мари"
+        text: root.settings ? root.voice.strings.t("mari.settings") : root.voice.strings.t("mari.name")
         color: root.bone
         font.family: "Dela Gothic One"
         font.pixelSize: Math.round(Style.font.body * 1.45)
@@ -173,7 +173,7 @@ BorderSurface {
           fontFamily: "JetBrainsMono Nerd Font"
           size: Style.space(30) | 1
           iconText: "\u{F090C}"
-          tooltipText: "новый разговор"
+          tooltipText: root.voice.strings.t("mari.new")
           onClicked: root.voice.tell({ do: "new" })
         }
         PanelActionButton {
@@ -181,7 +181,7 @@ BorderSurface {
           fontFamily: "JetBrainsMono Nerd Font"
           size: Style.space(30) | 1
           iconText: root.voice.phase === "listening" ? "\u{F04DB}" : "\u{F036C}"
-          tooltipText: root.voice.phase === "listening" ? "закончить" : "сказать голосом"
+          tooltipText: root.voice.phase === "listening" ? root.voice.strings.t("mari.finish") : root.voice.strings.t("mari.speak")
           onClicked: root.voice.talk()
         }
         PanelActionButton {
@@ -189,7 +189,7 @@ BorderSurface {
           fontFamily: "JetBrainsMono Nerd Font"
           size: Style.space(30) | 1
           iconText: root.settings ? "\u{F004D}" : "\u{F0493}"
-          tooltipText: root.settings ? "к переписке" : "настройки"
+          tooltipText: root.settings ? root.voice.strings.t("mari.back") : root.voice.strings.t("mari.toSettings")
           onClicked: {
             if (!root.settings) root.voice.showSettings()
             else if (root.voice.chatting) root.voice.setting = false
@@ -312,7 +312,7 @@ BorderSurface {
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
             selectByMouse: true
-            placeholderText: root.voice.ask ? "да, нет или что сделать иначе" : "Сообщение"
+            placeholderText: root.voice.ask ? root.voice.strings.t("mari.askHint") : root.voice.strings.t("mari.message")
             placeholderTextColor: Qt.alpha(root.bone, 0.45)
             color: root.bone
             selectionColor: Style.selectionFillFor(root.bone, Commons.Color.accent)

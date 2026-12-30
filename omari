@@ -20,8 +20,65 @@ SAID = STATE / "said.log"
 MOST_LINES, MOST_LETTERS = 60, 300
 # Замечания: не чаще трёх в день, с перерывом полтора часа, ночью тишина.
 PER_DAY, GAP_S = 3, 90 * 60
-DAYS = "понедельник вторник среда четверг пятница суббота воскресенье".split()
+DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
 SECRET = re.compile(r"парол|password|passwd|токен|token|api.?key|ключ доступа|cvv|пин.?код|\b(?:\d[ -]?){13,19}\b|\b(?:sk|ghp|xox)[-_]\w{8,}", re.I)
+
+
+SAY = {
+  "battery": {
+    "ru": "Осталось %1% заряда. Я бы поискала розетку.",
+    "en": "%1% battery left. I'd look for a socket.",
+    "de": "Noch %1 % Akku. Ich würde eine Steckdose suchen.",
+    "es": "Queda un %1 % de batería. Yo buscaría un enchufe.",
+    "fr": "Il reste %1 % de batterie. Je chercherais une prise.",
+    "pt-BR": "Restam %1% de bateria. Eu procuraria uma tomada.",
+    "zh-CN": "电量还剩 %1%，该找个插座了。",
+    "ja": "バッテリー残り%1%。そろそろ充電しましょう。"
+  },
+  "disk": {
+    "ru": "На диске осталось %1 ГБ. Пора прибраться, могу показать, что его ест.",
+    "en": "%1 GB left on the disk. Time to tidy up, I can show you what's using it.",
+    "de": "Noch %1 GB frei. Zeit zum Aufräumen, ich zeige dir gern, was den Platz belegt.",
+    "es": "Quedan %1 GB en el disco. Toca limpiar; puedo mostrarte qué lo ocupa.",
+    "fr": "Il reste %1 Go sur le disque. Il est temps de ranger, je peux te montrer ce qui prend la place.",
+    "pt-BR": "Restam %1 GB no disco. Hora de arrumar; posso mostrar o que está ocupando.",
+    "zh-CN": "磁盘只剩 %1 GB，该清理了，我可以告诉你是什么占了空间。",
+    "ja": "ディスクの空きは%1GBです。片付けどきですね。何が使っているか見せられます。"
+  },
+  "morning": {
+    "ru": "Доброе утро. Позови, расскажу, что тебя ждёт.",
+    "en": "Good morning. Call me and I'll tell you what's ahead.",
+    "de": "Guten Morgen. Ruf mich, dann erzähle ich dir, was ansteht.",
+    "es": "Buenos días. Llámame y te cuento qué te espera.",
+    "fr": "Bonjour. Appelle-moi et je te dirai ce qui t'attend.",
+    "pt-BR": "Bom dia. Me chame e eu conto o que vem pela frente.",
+    "zh-CN": "早上好。叫我一声，我告诉你今天有什么安排。",
+    "ja": "おはようございます。呼んでくれたら今日の予定をお話しします。"
+  },
+  "chat": {
+    "ru": "Клод в окне %1 закончил и ждёт тебя уже %2 мин.",
+    "en": "Claude in the window %1 is done and has been waiting for %2 min.",
+    "de": "Claude im Fenster %1 ist fertig und wartet seit %2 Min.",
+    "es": "Claude terminó en la ventana %1 y te espera desde hace %2 min.",
+    "fr": "Claude a fini dans la fenêtre %1 et t'attend depuis %2 min.",
+    "pt-BR": "O Claude terminou na janela %1 e espera por você há %2 min.",
+    "zh-CN": "窗口 %1 里的 Claude 已完成，等了你 %2 分钟。",
+    "ja": "ウィンドウ%1のClaudeが完了し、%2分待っています。"
+  }
+}
+
+
+def remark(key, *values):
+  """A ready sentence in the language chosen in Omarchy."""
+  try:
+    lang = (HOME / ".config/omarchy/language").read_text().strip()
+  except OSError:
+    lang = "en"
+  said = SAY[key]
+  text = said.get(lang) or next((v for k, v in said.items() if k.split("-")[0] == lang.split("-")[0]), said["en"])
+  for i, value in enumerate(values, 1):
+    text = text.replace(f"%{i}", str(value))
+  return text
 
 
 def run(*command, seconds=6, text=None):
@@ -75,18 +132,18 @@ def memories():
 def remember(text):
   text = " ".join(text.split())
   if not text:
-    return "Нечего запоминать."
+    return "Nothing to remember."
   if SECRET.search(text):
-    return "НЕ записано: похоже на пароль, ключ или номер карты. Такое в памяти не храним."
+    return "NOT saved: this looks like a password, a key or a card number. Those are never kept."
   if len(text) > MOST_LETTERS:
-    return f"НЕ записано: длиннее {MOST_LETTERS} знаков. Сожми до сути."
+    return f"NOT saved: longer than {MOST_LETTERS} characters. Make it shorter."
   have = memories()
   if any(line.split(": ", 1)[-1].lower() == text.lower() for line in have):
-    return "Это уже записано."
+    return "Already saved."
   if len(have) >= MOST_LINES:
-    return f"НЕ записано: в памяти уже {MOST_LINES} строк. Предложи, что забыть."
+    return f"NOT saved: there are {MOST_LINES} lines already. Suggest what to forget."
   save(MEMORY, "\n".join(have + [f"- {now():%d.%m.%Y}: {text}"]) + "\n")
-  return "Записано."
+  return "Saved."
 
 
 def forget(text):
@@ -94,11 +151,11 @@ def forget(text):
   have = memories()
   found = [line for line in have if text and text in line.lower()]
   if not found:
-    return "Такого в памяти нет."
+    return "Nothing like that in memory."
   if len(found) > 1:
-    return "Подходит несколько, уточни дословно, что забыть:\n" + "\n".join(found)
+    return "Several match, say exactly which to forget:\n" + "\n".join(found)
   save(MEMORY, "".join(line + "\n" for line in have if line != found[0]))
-  return "Забыто: " + found[0][2:]
+  return "Forgotten: " + found[0][2:]
 
 
 # ---- датчики
@@ -123,7 +180,7 @@ def weather():
   place = run("omarchy-weather-location")
   if not place:
     return ""
-  return run("curl", "-fsS", "--max-time", "5", f"https://wttr.in/{quote(place)}?lang=ru&format=%C,+%t,+ощущается+%f,+ветер+%w", seconds=7)
+  return run("curl", "-fsS", "--max-time", "5", f"https://wttr.in/{quote(place)}?lang=en&format=%C,+%t,+feels+like+%f,+wind+%w", seconds=7)
 
 
 def chats():
@@ -136,7 +193,7 @@ def chats():
         continue
       start = Path(f"/proc/{int(chat['pid'])}/stat").read_text().rsplit(")", 1)[1].split()[19]
       if start == str(chat.get("pidStart")):
-        out.append((f"{path.stem}:{chat['at']}", str(chat.get("name") or "без имени"), (time.time() - chat["at"]) / 60, chat["window"]))
+        out.append((f"{path.stem}:{chat['at']}", str(chat.get("name") or "unnamed"), (time.time() - chat["at"]) / 60, chat["window"]))
     except (OSError, ValueError, KeyError, IndexError, TypeError):
       pass
   return out
@@ -180,81 +237,70 @@ def night():
     shell("notifications", "setDnd", "on")
     if dnd():
       mine["dnd"] = True
-      did.append("уведомления затихли")
+      did.append("notifications silenced")
   if nightlight() is False:
     run("omarchy-toggle-nightlight", seconds=10)
     if nightlight():
       mine["night"] = True
-      did.append("включён тёплый свет")
+      did.append("night light on")
   for name in playing():
     run("busctl", "--user", "call", name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Pause", seconds=3)
-    did.append("музыка на паузе")
+    did.append("music paused")
   shell("-q", "omarchy.indicators", "refresh")
   mine["at"] = time.time()
   save(STATE / "night.json", json.dumps(mine))
   level, status = battery()
   busy = [c for c in map(lambda p: json.loads(p.read_text() or "{}"), (HOME / ".local/state/pult/agents").glob("*.json")) if c.get("state") == "work"]
-  print("Сделано:", ", ".join(dict.fromkeys(did)) or "всё уже было выключено")
-  print(f"Батарея: {level}%, {'заряжается' if status != 'Discharging' else 'НЕ на зарядке'}")
-  print(f"Чаты Клода, которые ещё работают: {len(busy)}")
-  print("Экран не блокировала и ноутбук не усыпляла: он сам погаснет через несколько минут.")
-  print("Напоминания на утро:", reminders() or "нет")
-  print("Скажи одной-двумя фразами. Если не на зарядке и меньше половины, посоветуй воткнуть. Пожелай спокойной ночи.")
+  print("Done:", ", ".join(dict.fromkeys(did)) or "everything was off already")
+  print(f"Battery: {level}%, {'charging' if status != 'Discharging' else 'NOT plugged in'}")
+  print(f"Claude chats still working: {len(busy)}")
+  print("You did not lock the screen or put the computer to sleep: it goes dark by itself in a few minutes.")
+  print("Reminders for the morning:", reminders() or "none")
+  print("Say it in one or two sentences, in their language. If it isn't plugged in and below half, suggest the charger. Wish them good night.")
 
 
 def morning():
   mine, did = load("night.json"), []
   if mine.get("dnd") and dnd():
     shell("notifications", "setDnd", "off")
-    did.append("уведомления снова включены")
+    did.append("notifications back on")
   if mine.get("night") and nightlight():
     run("omarchy-toggle-nightlight", seconds=10)
-    did.append("тёплый свет выключен")
+    did.append("night light off")
   shell("-q", "omarchy.indicators", "refresh")
   (STATE / "night.json").unlink(missing_ok=True)
   with ThreadPoolExecutor() as pool:
     sky, remind = pool.submit(weather), pool.submit(reminders)
     level, status = battery()
-    print(f"Сейчас: {DAYS[now().weekday()]}, {now():%d.%m.%Y %H:%M}")
-    print("Погода:", sky.result() or "не узнала")
-    print(f"Ноутбук: батарея {level}%, {'не ' if status == 'Discharging' else ''}на зарядке; свободно {disk_free():.0f} ГБ")
-    print("Вернула после ночи:", ", ".join(did) or "ничего менять не пришлось")
-    print("Напоминания:", remind.result() or "нет")
-    waiting = [f"{name} ({minutes:.0f} мин)" for _, name, minutes, _ in chats()]
-    print("Чаты ждут ответа:", ", ".join(waiting) or "нет")
-  print("Расскажи тремя-четырьмя короткими фразами: погода, напоминания, и только если что-то не так, про это. Не читай список подряд.")
+    print(f"Now: {DAYS[now().weekday()]}, {now():%d.%m.%Y %H:%M}")
+    print("Weather:", sky.result() or "unknown")
+    print(f"Computer: battery {level}%, {'not ' if status == 'Discharging' else ''}plugged in; {disk_free():.0f} GB free")
+    print("Restored after the night:", ", ".join(did) or "nothing to restore")
+    print("Reminders:", remind.result() or "none")
+    waiting = [f"{name} ({minutes:.0f} min)" for _, name, minutes, _ in chats()]
+    print("Chats waiting for an answer:", ", ".join(waiting) or "none")
+  print("Tell it in three or four short sentences, in their language: the weather, reminders, and trouble only if there is any. Don't read out the list.")
 
 
 # ---- замечания
 
-def count(n, one, few, many):
-  n = round(n)
-  word = many if n % 100 in range(11, 15) else one if n % 10 == 1 else few if n % 10 in (2, 3, 4) else many
-  return f"{n} {word}"
-
-
-def variants(key, *lines):
-  """По кругу, чтобы не повторяться."""
-  return lines[int(time.time() / 60) % len(lines)]
-
-
 def quiet_reason():
   """Почему сейчас нельзя подавать голос."""
   if shell_json("lock", "status").get("locked") is not False:
-    return "экран заблокирован"
+    return "the screen is locked"
   if shell("omaracle", "status") != "idle":
-    return "занята разговором"
+    return "busy talking"
   if dnd():
-    return "режим «не беспокоить»"
+    return "do not disturb is on"
   if shell_json("idle", "status").get("idle") is not False or run("pgrep", "-f", "^/usr/lib/omarchy-screensaver/"):
-    return "за ноутбуком никого"
+    return "nobody at the computer"
   if run("pactl", "list", "source-outputs", "short"):
-    return "микрофон занят"
+    return "the microphone is in use"
   try:
     if json.loads(run("hyprctl", "activeworkspace", "-j")).get("hasfullscreen"):
-      return "что-то на весь экран"
+      return "something is fullscreen"
   except ValueError:
-    return "не вижу экран"
+    return "can't see the screen"
   return ""
 
 
@@ -269,16 +315,15 @@ def find(state):
   """Что стоило бы сказать: (ключ, срочно ли, текст, когда можно повторить)."""
   t, hour, day = time.time(), now().hour, f"{now():%Y-%m-%d}"
   level, status = battery()
-  percent = count(level or 0, "процент", "процента", "процентов")
   if status != "Discharging":
     state.pop("battery", None)
   elif level is not None and level <= 20 and not state.get("battery"):
-    yield "battery", True, variants("b", f"Батареи {percent}. Воткни зарядку, пока я ещё с тобой.", f"Осталось {percent}. Я бы поискала розетку."), None
+    yield "battery", True, remark("battery", level), None
   free = disk_free()
   if free < 8 and t - state.get("disk", 0) > 3 * 86400:
-    yield "disk", False, f"На диске осталось {count(free, 'гигабайт', 'гигабайта', 'гигабайт')}. Пора прибраться, могу показать, что его ест.", t
+    yield "disk", False, remark("disk", round(free)), t
   if state.get("away_since") and 6 <= hour < 13 and state.get("morning") != day:
-    yield "morning", False, variants("m", "Доброе утро. Скажешь то же самое в ответ, и я расскажу, что сегодня.", "Доброе утро. Я на месте. Позови, расскажу, что тебя ждёт."), day
+    yield "morning", False, remark("morning"), day
   focus = ""
   try:
     focus = json.loads(run("hyprctl", "activewindow", "-j") or "{}").get("address", "")
@@ -286,8 +331,7 @@ def find(state):
     pass
   for key, name, minutes, window in chats():
     if 20 <= minutes <= 60 and window != focus and key != state.get("chat") and state.get("chat_day") != day:
-      span = count(minutes, "минуту", "минуты", "минут")
-      yield "chat", False, variants("c", f"Клод в окне {name} закончил и ждёт тебя уже {span}.", f"Кстати, в окне {name} тебя ждут, уже {span}."), key
+      yield "chat", False, remark("chat", name, round(minutes)), key
       break
 
 
@@ -300,13 +344,13 @@ def watch(dry=False):
       return
     state, t = load("watch.json"), time.time()
     reason = quiet_reason()
-    if reason not in ("за ноутбуком никого", "экран заблокирован"):
+    if reason not in ("nobody at the computer", "the screen is locked"):
       # Долго не было: значит, спал. Приветствие ждёт удобной минуты до обеда.
       if state.get("seen") and t - state["seen"] > 5 * 3600:
         state["away_since"] = state["seen"]
       state["seen"] = t
     if state.get("off") or t < state.get("quiet_until", 0):
-      reason = reason or "просили помолчать"
+      reason = reason or "asked to stay quiet"
     today = f"{now():%Y-%m-%d}"
     if state.get("day") != today:
       state["day"], state["count"] = today, 0
@@ -316,7 +360,7 @@ def watch(dry=False):
     for key, urgent, text, mark in ([] if reason and not dry else find(state)):
       held = not urgent and (asleep or spent)
       if dry:
-        print(f"{'промолчала бы' if held or reason else 'сказала бы'}: {text}")
+        print(f"{'would stay quiet' if held or reason else 'would say'}: {text}")
         continue
       if held:
         continue
@@ -331,7 +375,7 @@ def watch(dry=False):
     if now().hour >= 13:
       state.pop("away_since", None)
     if dry:
-      print("сейчас:", reason or ("ночь, молчу" if asleep else "лимит на сегодня или перерыв" if spent else "можно говорить"))
+      print("now:", reason or ("night, quiet" if asleep else "daily limit or a pause" if spent else "may speak"))
     else:
       save(STATE / "watch.json", json.dumps(state, ensure_ascii=False))
 
@@ -354,26 +398,26 @@ def hush(args):
     state = load("watch.json")
     word = args[0] if args else "3"
     if word == "off":
-      state["off"], answer = True, "Сама больше не заговорю, пока не попросят обратно (omari quiet on)."
+      state["off"], answer = True, "No more remarks until asked back (omari quiet on)."
     elif word == "on":
       state.pop("off", None)
-      state["quiet_until"], answer = 0, "Снова могу подавать голос."
+      state["quiet_until"], answer = 0, "Remarks are on again."
     else:
       try:
         hours = min(max(float(word), 0.1), 168)
       except ValueError:
-        return "Нужно число часов, off или on."
+        return "Give a number of hours, off or on."
       state["quiet_until"] = time.time() + hours * 3600
-      answer = f"Молчу до {(now() + timedelta(hours=hours)):%d.%m %H:%M}."
+      answer = f"Quiet until {(now() + timedelta(hours=hours)):%d.%m %H:%M}."
     save(STATE / "watch.json", json.dumps(state, ensure_ascii=False))
     return answer
 
 
-HELP = """omari remember "факт" | forget "кусок строки" | memory
+HELP = """omari remember "fact" | forget "part of a line" | memory
 omari morning | night
-omari said            что я недавно сказала сама
-omari quiet ЧАСЫ|off|on|state   не заговаривать самой
-omari watch [--dry]   проверка по таймеру"""
+omari said            recent remarks
+omari quiet HOURS|off|on|state   no remarks
+omari watch [--dry]   the check the timer runs"""
 
 
 def main():
@@ -383,13 +427,13 @@ def main():
   elif command == "forget":
     print(forget(" ".join(args)))
   elif command == "memory":
-    print("\n".join(memories()) or "Память пуста.")
+    print("\n".join(memories()) or "Memory is empty.")
   elif command == "morning":
     morning()
   elif command == "night":
     night()
   elif command == "said":
-    print("\n".join(SAID.read_text().splitlines()[-10:]) if SAID.exists() else "Сама ещё ничего не говорила.")
+    print("\n".join(SAID.read_text().splitlines()[-10:]) if SAID.exists() else "No remarks so far.")
   elif command == "quiet":
     print(hush(args))
   elif command == "watch":

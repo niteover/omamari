@@ -1,66 +1,125 @@
-# Омари
+# Omari
 
-Помощница, которая живёт на краю экрана [Omarchy](https://omarchy.org). Ей можно сказать голосом или написать, а она ответит и сделает: откроет программу, найдёт файл, проверит систему. Коротко Мари.
+[Русский](README.ru.md)
 
-![Переписка с Мари: она думает, отвечает, моргает](assets/chat.webp)
+An assistant for computers running [Omarchy](https://omarchy.org). Say or type what you need in plain words: open an app, find a file, see what's filling the disk. She does it and answers. Mari for short.
 
-Когда говоришь голосом, она выглядывает снизу, слушает и отвечает вслух:
+Built on [Omaracle](https://github.com/SimonSchubert/omaracle) by Simon Schubert, which provides the voice call and the link to Claude. This adds text chat, a character, memory, morning and night routines, and a new look.
 
-![Голосовой вызов: взгляд, волна голоса, ответ](assets/voice.webp)
+<img src="assets/en/chat.webp" width="760" alt="Chatting with Mari about disk space">
 
-## Что нужно
+## What she does
 
-- Omarchy и плагин [Omaracle](https://github.com/SimonSchubert/omaracle), на нём всё держится
-- Claude Code с входом в аккаунт: это её голова
-- программа диктовки, выбранная в Omarchy, например Superwhisper: это её слух
+### Text chat
 
-Омари говорит и понимает по-русски.
+Super + Alt + D opens a card. You type, she answers and shows what she's busy with. You can carry on by voice, it's the same conversation.
 
-## Установка
+### Voice
+
+Hold Super + D and speak. She looks up from the bottom of the screen, listens and answers aloud.
+
+<img src="assets/voice.webp" width="760" alt="A voice call: her eyes, the sound wave, the answer">
+
+### Asks first
+
+When something looks risky she shows exactly what she's about to do and waits for your yes. In settings you can have her ask before every change.
+
+<img src="assets/en/ask.webp" width="620" alt="Mari asking permission to delete archives">
+
+### Remembers
+
+"Remember that I take my tea without sugar." "What do you remember?" "Forget the tea." It's all in a plain file, `~/.config/omaracle/memory.md`, which you can open and edit.
+
+### Morning and night
+
+Say good night and she warms the screen, silences notifications and pauses the music. Say good morning and she brings back the screen and notifications, then tells you the weather and your reminders.
+
+### Speaks up on her own
+
+She warns you when the battery is low, the disk is filling up, or a Claude chat has been waiting a long time. No more than three times a day and not at night, except for the battery, which she mentions at any hour. She knows about chats if you have [Omapult](https://github.com/niteover/omapult) with its hooks set up.
+
+### Settings
+
+Voice, speed, when to read aloud, and whether she speaks up on her own.
+
+<img src="assets/en/settings.webp" width="620" alt="Omari's settings">
+
+## What you need
+
+- Omarchy 4, tested on 4.6
+- Claude Code, signed in: it does her thinking
+- a dictation app chosen in Omarchy, such as Superwhisper or Voxtype: it turns speech into text. Text chat works without it
+
+## Install
 
 ```sh
 omarchy plugin add https://github.com/SimonSchubert/omaracle.git --enable
 git clone https://github.com/niteover/omarchy-omari
 cd omarchy-omari
-./ustanovit.sh
+./install.sh
 omarchy restart shell
 ```
 
-Клавиши добавь в `~/.config/hypr/bindings.lua`:
+Add the keys to `~/.config/hypr/bindings.lua`:
 
 ```lua
 hl.unbind("SUPER + D")
-o.bind_hold("SUPER + D", "Омари голосом", "omarchy-shell omaracle press", nil, "omarchy-shell omaracle release")
-o.bind("SUPER + ALT + D", "Омари текстом", "omarchy-shell omaracle write")
+o.bind_hold("SUPER + D", "Omari voice", "omarchy-shell omaracle press", nil, "omarchy-shell omaracle release")
+o.bind("SUPER + ALT + D", "Omari text", "omarchy-shell omaracle write")
 ```
 
-Правки рассчитаны на одну версию Omaracle, `62d70ca`. Установщик сам на неё переключит, а после обновления плагина его надо запустить ещё раз.
+To check: press Super + Alt + D and type "hi".
 
-## Голос
+The installer changes Omaracle's files and adds the `omari` command and the timer that lets her speak up on her own. The conversation starts over after it.
 
-Чтобы Омари отвечала вслух, поставь одно из двух:
+Omari works with one version of Omaracle, `62d70ca`, and the installer switches to it. Anything newer in Omaracle is lost while Omari is installed.
 
-| | Команда | Размер |
-|---|---|---|
-| Голос Omaracle | `~/.config/omarchy/plugins/io.github.simonschubert.omaracle/setup-speech.sh` | 190 МБ |
-| Шесть придуманных голосов | `./golos-ustanovit.sh`, потом снова `./ustanovit.sh` | около 1,5 ГБ |
+## Languages
 
-Оба работают без интернета. Образцы придуманных голосов лежат в папке `golosa`, их можно послушать до установки. Они созданы программой и никому не принадлежат.
+She answers in the language you use. Her windows are translated into English, Russian, German, Spanish, French, Portuguese, Chinese and Japanese. Any other language gets English.
 
-## Что умеет
+## Answering aloud
 
-- **Помнит**. «Запомни, что я пью чай без сахара». «Что ты помнишь?» «Забудь». Память лежит в `~/.config/omaracle/memory.md`, пароли и номера карт она туда не записывает.
-- **Провожает и встречает**. На «спокойной ночи» убавит свет, заглушит уведомления и музыку. На «доброе утро» вернёт свет и уведомления, расскажет погоду и напоминания.
-- **Иногда заговаривает сама**: садится батарея, кончается место, чат Клода давно ждёт ответа (про чаты знает, если стоит [Пульт](https://github.com/niteover/omarchy-pult) с настроенными хуками). Не чаще трёх раз в день, о батарее напомнит и сверх того. Ночью молчит, выключается в настройках.
-- **Спрашивает разрешения**, прежде чем что-то менять. Как часто, выбирается в настройках.
+Install Omaracle's voice, 190 MB. It doesn't speak Chinese yet, but knows the other languages listed above.
 
-Характер описан в `~/.config/omaracle/persona.md`. Перепиши под себя, установщик твой файл не тронет.
+```sh
+~/.config/omarchy/plugins/io.github.simonschubert.omaracle/setup-speech.sh
+```
 
-## Что уходит в интернет
+Russian has six more invented voices, about 1.5 GB. They're used when Omarchy is set to Russian, and installing them takes `uv` and `ffmpeg`. You can listen to them first in the `golosa` folder. They were made by a program and belong to no real person.
 
-Твои слова, записи из памяти и всё, что Омари читает для ответа, получает Claude, как в обычном Claude Code. Диктовка работает так, как настроена твоя программа. Для погоды название города отправляется на wttr.in. Озвучка работает прямо на компьютере.
+```sh
+./voices.sh
+./install.sh
+```
 
-## Удаление
+Once downloaded, speech works offline. Omari herself doesn't: Claude does her thinking.
+
+## Character
+
+It's described in `~/.config/omaracle/persona.md`. Rewrite it as you like, the installer leaves your file alone.
+
+## What leaves your computer
+
+Claude receives your words, her memory notes and whatever she reads to answer, as in Claude Code. Dictation works the way your app is set up. For the weather, the city name goes to wttr.in. Speech is made on your computer.
+
+## If something is wrong
+
+- **Super + D does nothing.** Check the keys in `bindings.lua` and run `omarchy restart shell`.
+- **She can't hear you.** A dictation app has to be chosen in Omarchy: Setup, Defaults, Dictation.
+- **She only answers in text.** No voice is installed, see above, or reading aloud is off in settings.
+- **The old look came back after updating Omaracle.** Run `./install.sh` again.
+- **Anything else.** Open an [issue](https://github.com/niteover/omarchy-omari/issues) with your Omarchy version and a screenshot.
+
+## Update
+
+```sh
+cd omarchy-omari
+git pull && ./install.sh
+omarchy restart shell
+```
+
+## Uninstall
 
 ```sh
 systemctl --user disable --now omari-watch.timer
@@ -68,20 +127,14 @@ omarchy plugin remove io.github.simonschubert.omaracle
 rm ~/.local/bin/omari ~/.config/systemd/user/omari-watch.service ~/.config/systemd/user/omari-watch.timer
 ```
 
-Останутся память и характер в `~/.config/omaracle`, а если ставились, то и голоса в `~/.local/share/omari-shtorm`. Их и клавиши из `bindings.lua` убери сам. Если нужен обычный Omaracle, поставь его заново первой командой из установки.
+Her memory and character stay in `~/.config/omaracle`, the voices in `~/.local/share/omari-shtorm` and her notes to herself in `~/.local/state/omari`. Remove those and the keys in `bindings.lua` yourself. For plain Omaracle, install it again with the first command above.
 
-## Подходит к ней
+## Goes well with
 
-- [Тема «Пульт»](https://github.com/niteover/omarchy-pult-theme): те же цвета во всей системе
-- [Пульт](https://github.com/niteover/omarchy-pult): панель по клавише
-- [Бровь](https://github.com/niteover/omarchy-brow): живой вырез камеры на MacBook
+- [Omapult theme](https://github.com/niteover/omarchy-omapult-theme): the same colors across the system
+- [Omapult](https://github.com/niteover/omapult): clock, apps and limits on one key
+- [Omabrow](https://github.com/niteover/omabrow): a live camera notch for MacBooks
 
-[English](README.en.md)
+## Licenses
 
-## Авторы и лицензии
-
-Основа: [Omaracle](https://github.com/SimonSchubert/omaracle), автор Simon Schubert, MIT. Эти правки тоже MIT.
-
-Модель голоса: [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU), CC BY 4.0, скачивается отдельно. Шрифт [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One): SIL OFL 1.1.
-
-Портрет Мари нарисован нейросетью (ChatGPT).
+MIT, same as Omaracle. Russian voices: the [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU) model, CC BY 4.0, downloaded separately. [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One): SIL OFL 1.1. Mari's portrait was generated with ChatGPT.

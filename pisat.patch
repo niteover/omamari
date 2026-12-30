@@ -159,7 +159,7 @@ index 1b31e37..5a836f9 100644
          Button {
 -          visible: !root.setting && root.voice.canSpeak
 +          visible: root.voice.ask === null && root.voice.phase !== "listening"
-+          text: "написать"
++          text: root.voice.strings.t("mari.write")
 +          onClicked: root.voice.write()
 +        }
 +        Button {
@@ -271,7 +271,7 @@ index 74e7e89..b85b9d9 100644
 +  signal untyped(string text)
 +  function type(text, about) {
 +    if (locked) return false
-+    if (text.length > 20000) { notice = "Слишком длинно: больше 20 000 знаков за раз не возьму."; return false }
++    if (text.length > 20000) { notice = strings.t("mari.long"); return false }
 +    notice = ""
 +    tell({ do: "type", text: text, about: about })
 +    return true
@@ -294,9 +294,9 @@ index 74e7e89..b85b9d9 100644
        break
 +    case "untyped":
 +      untyped(String(e.text))
-+      notice = e.why === "gone" ? "Этот вопрос уже закрыт, ответ не отправлен."
-+        : e.why === "late" ? "Вопрос появился, пока ты печатал. Прочитай его и отправь ответ ещё раз."
-+        : "Не поняла, это да или нет? Напиши яснее или нажми кнопку."
++      notice = e.why === "gone" ? strings.t("mari.gone")
++        : e.why === "late" ? strings.t("mari.late")
++        : strings.t("mari.unclear")
 +      break
      case "unheard": notice = strings.t("unheard"); break
      case "terminal": notice = strings.t("terminal").arg(String(e.agent)); break
@@ -397,7 +397,7 @@ index 75c7cc4..196c800 100644
 +      self.drop_recording()
 +      self.drop_transcription()
 +      self.hush()
-+      self.aloud, self.lang = False, "ru"
++      self.aloud, self.lang = False, base(self.asks_in)
 +      self.typed = True
 +      self.said(text, about)
 +      self.typed = False

@@ -1,5 +1,5 @@
 [Unit]
-Description=Омари: стоит ли заговорить самой
+Description=Omari: is there anything worth saying
 
 [Service]
 Type=oneshot

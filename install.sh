@@ -1,22 +1,22 @@
 #!/bin/bash
-# Превратить Омаракл в Омари. Можно запускать сколько угодно раз. Как вернуть обратно: README.md.
+# Turns Omaracle into Omari. Safe to run again. How to undo it: README.md.
 set -euo pipefail
 H=$(cd "$(dirname "$0")" && pwd)
 # OMARI_PLAGIN=<копия папки плагина>: собрать на копии для проверки, живую систему не трогать.
 P=${OMARI_PLAGIN:-$HOME/.config/omarchy/plugins/io.github.simonschubert.omaracle}
 if [ -z "${OMARI_PLAGIN:-}" ]; then
-[ -d "$P/.git" ] || { echo "Сначала нужен Омаракл: omarchy plugin add https://github.com/SimonSchubert/omaracle.git --enable"; exit 1; }
-for need in jq git python3; do command -v "$need" >/dev/null || { echo "Нужна программа $need"; exit 1; }; done
+[ -d "$P/.git" ] || { echo "Omaracle comes first: omarchy plugin add https://github.com/SimonSchubert/omaracle.git --enable"; exit 1; }
+for need in jq git python3; do command -v "$need" >/dev/null || { echo "Missing program: $need"; exit 1; }; done
 # Свои правки в Омаракле не затираем.
 if [ ! -f "$P/Chat.qml" ] && [ -n "$(git -C "$P" status --porcelain --untracked-files=no)" ]; then
-  echo "В плагине Омаракл есть твои правки, установка их сотрёт. Сохрани их или поставь плагин заново: $P"; exit 1
+  echo "Omaracle has changes of your own that this would erase. Save them or install the plugin again: $P"; exit 1
 fi
 # Правки рассчитаны на эту версию Омаракла.
 BASE=62d70ca
 if [ "$(git -C "$P" rev-parse --short=7 HEAD)" != "$BASE" ]; then
   git -C "$P" cat-file -e "$BASE^{commit}" 2>/dev/null || git -C "$P" fetch -q --unshallow 2>/dev/null || git -C "$P" fetch -q
   git -C "$P" checkout -q "$BASE"
-  echo "Омаракл переведён на версию $BASE."
+  echo "Omaracle is now at version $BASE."
 fi
 install -Dm755 "$H/omari" ~/.local/bin/omari
 # Характер можно переписать под себя: свой файл установщик не трогает.
@@ -28,21 +28,27 @@ fi
 install -Dm644 "$H/golos.py" "$P/golos.py"
 install -Dm644 "$H/PultTab.qml" "$P/PultTab.qml"
 # Каждый раз с чистого листа, поэтому правки не наслаиваются.
-git -C "$P" checkout -q -- agents.py voice.py Voice.qml Bubble.qml SettingsView.qml Choices.qml qmldir test/test_voice.py
+git -C "$P" checkout -q -- agents.py voice.py Voice.qml Bubble.qml SettingsView.qml Choices.qml qmldir test/test_voice.py i18n
 install -Dm644 "$H/Chat.qml" "$P/Chat.qml"
 printf '%s\n' "PultTab 1.0 PultTab.qml" "Chat 1.0 Chat.qml" "Lico 1.0 Lico.qml" >> "$P/qmldir"
-mkdir -p "$P/i18n-ru"
-jq -s '.[0]*.[1]*{"source.named":"%1","source.custom":"другой"}' "$P/i18n/en.json" "$P/i18n/ru.json" > "$P/i18n-ru/en.json"
-sed -i 's/Commons\.I18n\.language\b/"ru"/g; s/resolvedUrl("i18n")/resolvedUrl("i18n-ru")/g' "$P/Voice.qml" "$P/SettingsView.qml"
-python3 -I - "$P" <<'PY'
-import os, sys
+python3 -I - "$P" "$H/i18n.json" <<'PY'
+import json, os, sys
 P = sys.argv[1]
+# Our words join Omaracle's own, so everything follows the language chosen in Omarchy.
+OURS = json.load(open(sys.argv[2]))
+for name in os.listdir(f"{P}/i18n"):
+  path = f"{P}/i18n/{name}"
+  theirs = json.load(open(path))
+  with open(path, "w") as file: json.dump({**theirs, **OURS.get(name[:-5], OURS["en"])}, file, ensure_ascii=False, indent=2)
+def language():
+  try: return open(os.path.expanduser("~/.config/omarchy/language")).read().strip()
+  except OSError: return "en"
 # Имена голосов показываем, только когда они установлены: у Омаракла свои, по номерам.
-GOLOSA = os.path.exists(os.path.expanduser("~/.local/share/omari-shtorm/model_fast.safetensors"))
+GOLOSA = language().startswith("ru") and os.path.exists(os.path.expanduser("~/.local/share/omari-shtorm/model_fast.safetensors"))
 def patch(name, *pairs):
   text = open(f"{P}/{name}").read()
   for old, new in pairs:
-    assert text.count(old) == 1, f"{name} изменился, правка не вписана: {old[:60]!r}"
+    assert text.count(old) == 1, f"{name} has changed, this edit doesn't fit: {old[:60]!r}"
     text = text.replace(old, new)
   return name, text
 done = [
@@ -70,7 +76,7 @@ def mind():
     # Голос: golos.py, если его модели на месте, иначе штатный Supertonic.
     ('SPEECH = Path(', 'GOLOS = Path.home() / ".local/share/omari-shtorm"\nSPEECH = Path('),
     ('    return (SPEECH / "venv/bin/python").exists() and', '    return Mouth.golos() or (SPEECH / "venv/bin/python").exists() and'),
-    ('  @staticmethod\n  def installed():', '  @staticmethod\n  def golos():\n    return (GOLOS / "venv/bin/python").exists() and (GOLOS / "model_fast.safetensors").exists()\n\n  @staticmethod\n  def installed():'),
+    ('  @staticmethod\n  def installed():', '  @staticmethod\n  def golos():\n    try: russian = (Path.home() / ".config/omarchy/language").read_text().startswith("ru")\n    except OSError: russian = False\n    return russian and (GOLOS / "venv/bin/python").exists() and (GOLOS / "model_fast.safetensors").exists()\n\n  @staticmethod\n  def installed():'),
     ('        [str(SPEECH / "venv/bin/python"), "-B", str(Path(__file__).parent / "speaker.py"), str(SPEECH / "supertonic-3-tts-int8")],',
      '        [str(GOLOS / "venv/bin/python"), "-B", str(Path(__file__).parent / "golos.py")] if self.golos() else\n'
      '        [str(SPEECH / "venv/bin/python"), "-B", str(Path(__file__).parent / "speaker.py"), str(SPEECH / "supertonic-3-tts-int8")],'),
@@ -81,7 +87,7 @@ def mind():
         self.emit("you", text="")
         self.emit("text", text=text, aloud=aloud)
         if aloud:
-          self.say(text, "ru")
+          self.say(text, base(self.asks_in))
         self.emit("done")
     elif do == "answer" and not self.locked:
 ''')),
@@ -127,9 +133,9 @@ def mind():
     ) if GOLOSA else ()),
     ('  Choices {\n    width: parent.width\n    label: root.strings.t("set.size")', '''  Choices {
     width: parent.width
-    label: "говорит сама"
-    options: [{ value: "on", label: "да" }, { value: "off", label: "нет" }]
-      .concat(root.initiative.indexOf(":") > 0 ? [{ value: root.initiative, label: "молчит до " + root.initiative }] : [])
+    label: root.strings.t("mari.initiative")
+    options: [{ value: "on", label: root.strings.t("mari.yes") }, { value: "off", label: root.strings.t("mari.no") }]
+      .concat(root.initiative.indexOf(":") > 0 ? [{ value: root.initiative, label: root.strings.t("mari.until").arg(root.initiative) }] : [])
     value: root.initiative
     onPicked: function(value) {
       if (value.indexOf(":") > 0 || initiativeSet.running) return
@@ -164,4 +170,4 @@ git -C "$P" diff --stat
 [ -z "${OMARI_PLAGIN:-}" ] || exit 0
 # Продолженный разговор держится за старую инструкцию, поэтому после правок начинаем новый.
 omarchy-shell omaracle fresh 2>/dev/null || rm -f ~/.local/state/omaracle-session.json
-echo "Готово. Теперь: omarchy restart shell"
+echo "Done. Now run: omarchy restart shell"
