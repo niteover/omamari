@@ -1,0 +1,311 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "Chord.js" as Chord
+
+Column {
+  id: root
+
+  required property var voice
+  readonly property var strings: voice.strings
+  // The invented Russian voices, once voices.sh has put them there.
+  readonly property bool golosa: ready.loaded && Commons.I18n.language.indexOf("ru") === 0
+  FileView { id: ready; path: Quickshell.env("HOME") + "/.local/share/omari-shtorm/ready"; printErrors: false }
+  readonly property var now: voice.settings
+
+  function set(key, value) {
+    voice.tell({ do: "set", key: key, value: value, sample: strings.t("sample"), english: voice.english("sample"), lang: Commons.I18n.language })
+  }
+  function home(path) {
+    var base = Quickshell.env("HOME")
+    return path === base ? "~" : path.indexOf(base + "/") === 0 ? "~" + path.slice(base.length) : path
+  }
+  // Omarchy's default, or one of those installed, which show once "custom" is chosen.
+  function sources(key) {
+    var chosen = now[key] || "", standard = now.defaults ? now.defaults[key] : ""
+    var found = now.choices ? now.choices[key] : []
+    if (chosen !== "" && found.indexOf(chosen) < 0) found = found.concat([chosen])
+    var options = [{ value: "default", label: standard ? strings.t("source.named").arg(standard) : strings.t("source.default") }]
+    if (found.length > 0) options.push({ value: "custom", label: strings.t("source.custom") })
+    return chosen === "" ? options : options.concat(found.map(function(name) { return { value: name, label: name } }))
+  }
+  function pickSource(key, value) {
+    if (value === "custom") {
+      if (now[key]) return
+      var found = now.choices[key]
+      value = found.indexOf(now.defaults[key]) >= 0 ? now.defaults[key] : found[0]
+    }
+    set(key, value === "default" ? "" : value)
+  }
+  // Voices 0 to 4 are female, 5 to 9 male.
+  readonly property int male: now.voice >= 5 ? 5 : 0
+
+  // The user's bindings.lua holds the shortcut, so it is read again each time.
+  property var keys: ""
+  property string problem: ""
+  function shortcuts(args) {
+    if (shortcut.running) return
+    shortcut.command = ["python3", "-B", voice.directory + "shortcuts.py"].concat(args)
+    shortcut.running = true
+  }
+  function record() {
+    problem = ""
+    recorder.first = ""
+    voice.recording = !voice.recording
+    if (voice.recording) recorder.forceActiveFocus()
+  }
+  // "Never" lets every agent do everything from then on, so it is asked for once more.
+  property bool confirming: false
+  property string initiative: ""
+  function pickPermissions(value) {
+    confirming = value === "never" && now.permissions !== "never"
+    if (!confirming) set("permissions", value)
+  }
+  function allowEverything() {
+    confirming = false
+    voice.tell({ do: "set", key: "permissions", value: "never", confirmed: true })
+  }
+  onVisibleChanged: {
+    confirming = false
+    voice.recording = false
+    problem = ""
+    if (visible) { shortcuts(["show"]); initiativeGet.running = true }
+  }
+
+  spacing: Style.space(8)
+
+  Choices {
+    width: parent.width
+    label: root.strings.t("set.keys")
+    options: [{ value: "record", label: root.voice.recording ? root.strings.t("keys.recording")
+                : root.keys === null ? root.strings.t("keys.byhand") : root.keys || root.strings.t("keys.none") }]
+      .concat(root.keys && !root.voice.recording ? [{ value: "off", label: root.strings.t("keys.off") }] : [])
+    value: root.voice.recording ? "record" : ""
+    onPicked: function(value) {
+      if (root.keys === null) return
+      if (value === "record") root.record()
+      else { root.problem = ""; root.shortcuts(["off"]) }
+    }
+  }
+  Text {
+    width: parent.width
+    visible: root.problem !== ""
+    textFormat: Text.PlainText
+    wrapMode: Text.Wrap
+    maximumLineCount: 4
+    elide: Text.ElideRight
+    color: Commons.Color.warning
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    text: root.problem
+  }
+
+  Repeater {
+    model: ["agent", "dictation"]
+    Choices {
+      required property string modelData
+      width: root.width
+      label: root.strings.t("set." + modelData)
+      options: root.sources(modelData)
+      values: root.now[modelData] ? ["custom", root.now[modelData]] : ["default"]
+      onPicked: function(value) { root.pickSource(modelData, value) }
+    }
+  }
+  Choices {
+    width: parent.width
+    visible: root.voice.canSpeak
+    label: root.strings.t("set.aloud")
+    options: ["always", "spoken", "never"].map(function(v) { return { value: v, label: root.strings.t("aloud." + v) } })
+    value: root.voice.muted ? "never" : String(root.now.aloud)
+    onPicked: function(value) { root.set("aloud", value) }
+  }
+  Choices {
+    width: parent.width
+    visible: root.voice.canSpeak
+    label: root.strings.t("set.text")
+    options: ["always", "unspoken"].map(function(v) { return { value: v, label: root.strings.t("text." + v) } })
+    value: String(root.now.text)
+    onPicked: function(value) { root.set("text", value) }
+  }
+  Choices {
+    width: parent.width
+    visible: root.voice.canSpeak
+    label: root.strings.t("set.voice")
+    options: root.golosa ? ["загадочная", "насмешливая", "звонкая", "спокойная", "нежная", "дерзкая"].map(function(name, i) { return { value: i, label: name } })
+      : ["female", "male"].map(function(v) { return { value: v, label: root.strings.t("voice." + v) } })
+      .concat([0, 1, 2, 3, 4].map(function(i) { return { value: i, label: Commons.I18n.formatNumber(i + 1) } }))
+    values: root.golosa ? [String(root.now.voice)] : [root.male ? "male" : "female", String(root.now.voice - root.male)]
+    onPicked: function(value) {
+      if (root.golosa) root.set("voice", Number(value))
+      else if (value === "female" || value === "male") root.set("voice", root.now.voice - root.male + (value === "male" ? 5 : 0))
+      else root.set("voice", root.male + Number(value))
+    }
+  }
+  Choices {
+    width: parent.width
+    visible: root.voice.canSpeak
+    label: root.strings.t("set.speed")
+    options: [0.8, 1, 1.25, 1.5].map(function(v) { return { value: v, label: Commons.I18n.formatNumber(v, v === 1 ? 0 : v === 1.25 ? 2 : 1) + "×" } })
+    value: String(root.now.speed)
+    onPicked: function(value) { root.set("speed", Number(value)) }
+  }
+  Text {
+    width: parent.width
+    visible: !root.voice.canSpeak
+    textFormat: Text.PlainText
+    wrapMode: Text.Wrap
+    color: Commons.Color.muted
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    text: root.strings.t(root.now.speechless === true ? "error.speech" : "nospeech").replace("%1", "")
+  }
+  Choices {
+    width: parent.width
+    label: root.strings.t("mari.initiative")
+    options: [{ value: "on", label: root.strings.t("mari.yes") }, { value: "off", label: root.strings.t("mari.no") }]
+      .concat(root.initiative.indexOf(":") > 0 ? [{ value: root.initiative, label: root.strings.t("mari.until").arg(root.initiative) }] : [])
+    value: root.initiative
+    onPicked: function(value) {
+      if (value.indexOf(":") > 0 || initiativeSet.running) return
+      root.initiative = value
+      initiativeSet.command = [voice.directory + "bin/omari", "quiet", value]
+      initiativeSet.running = true
+    }
+  }
+  Process { id: initiativeSet; onExited: initiativeGet.running = true }
+  Process {
+    id: initiativeGet
+    command: [voice.directory + "bin/omari", "quiet", "state"]
+    stdout: StdioCollector { onStreamFinished: if (!initiativeSet.running && text.trim() !== "") root.initiative = text.trim() }
+  }
+  Choices {
+    width: parent.width
+    label: root.strings.t("set.size")
+    options: Array.from({ length: root.voice.bubble.orbSizes }, function(_, i) { return { value: i, label: Commons.I18n.formatNumber(i + 1) } })
+    value: String(root.voice.bubble.orbSize)
+    onPicked: function(value) { root.voice.bubble.resize(Number(value)) }
+  }
+  Choices {
+    width: parent.width
+    label: root.strings.t("set.permissions")
+    // An agent that can't be unsure asks before every change instead.
+    options: (root.now.acts === true ? ["never", "manual"] : ["never", "auto", "manual"]).map(function(v) { return { value: v, label: root.strings.t("permissions." + v) } })
+    value: root.now.acts === true && root.now.permissions === "auto" ? "manual" : String(root.now.permissions)
+    onPicked: function(value) { root.pickPermissions(value) }
+  }
+  Text {
+    width: parent.width
+    visible: root.confirming
+    textFormat: Text.PlainText
+    wrapMode: Text.Wrap
+    color: Commons.Color.warning
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    text: root.strings.t("permissions.confirm")
+  }
+  Flow {
+    width: parent.width
+    visible: root.confirming
+    spacing: Style.space(8)
+    Button {
+      bordered: true
+      text: root.strings.t("cancel")
+      onClicked: root.confirming = false
+    }
+    Button {
+      bordered: true
+      text: root.strings.t("permissions.confirm.yes")
+      onClicked: root.allowEverything()
+    }
+  }
+  Text {
+    width: parent.width
+    visible: !root.confirming && (root.now.permissions === "never" || (root.now.permissions === "manual" && root.now.asks === false))
+    textFormat: Text.PlainText
+    wrapMode: Text.Wrap
+    color: Commons.Color.muted
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    text: root.strings.t(root.now.permissions === "never" ? "permissions.all" : "permissions.own").replace("%1", String(root.now.using))
+  }
+  Choices {
+    width: parent.width
+    label: root.strings.t("set.folder")
+    options: [{ value: "", label: root.home(String(root.now.folder)) }]
+    value: "-"
+    onPicked: if (!picker.running) {
+      // Окну выбора папки нужны мышь и клавиатура.
+      root.voice.recording = false
+      root.voice.grabbing = false
+      picker.running = true
+    }
+  }
+
+  Process {
+    id: picker
+    onExited: root.voice.grab()
+    command: ["omarchy-file-select", "--directory", "--title", root.strings.t("set.folder")]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var path = text.replace(/\n$/, "")
+        if (path !== "") root.set("folder", path)
+      }
+    }
+  }
+
+  Item {
+    id: recorder
+    width: 0
+    height: 0
+    property string first: ""
+
+    Keys.onPressed: function(event) {
+      if (!root.voice.recording) return
+      event.accepted = true
+      if (event.isAutoRepeat) return
+      var modifier = Chord.modifier(event.key, event.nativeScanCode)
+      if (modifier !== "") first = first === "" ? modifier : "more"
+      else if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) root.voice.recording = false
+      else finish(Chord.chord(event.key, event.modifiers, event.nativeScanCode, event.text))
+    }
+    Keys.onReleased: function(event) {
+      if (!root.voice.recording || event.isAutoRepeat) return
+      event.accepted = true
+      if (first !== "" && first === Chord.modifier(event.key, event.nativeScanCode)) finish(Chord.lone(first))
+      else first = ""
+    }
+
+    function finish(chord) {
+      root.voice.recording = false
+      if (chord.error) root.problem = root.strings.t("keys.error." + chord.error)
+      else root.shortcuts(["set", chord.keys])
+    }
+  }
+
+  // Keys that already do something have to arrive here instead of doing it.
+  ShortcutInhibitor {
+    window: root.QsWindow.window
+    enabled: root.voice.recording
+  }
+  Timer {
+    interval: 10000
+    running: root.voice.recording
+    onTriggered: root.voice.recording = false
+  }
+
+  Process {
+    id: shortcut
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var result
+        try { result = JSON.parse(text) } catch (error) { result = { error: "failed", detail: "" } }
+        if (result.keys !== undefined) root.keys = result.keys
+        if (result.error) root.problem = root.strings.t("keys.error." + result.error).replace("%1", function() { return String(result.detail || "") })
+      }
+    }
+  }
+}

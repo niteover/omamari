@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -14,7 +15,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 HOME = Path.home()
-MEMORY = HOME / ".config/omaracle/memory.md"
+MEMORY = HOME / ".config/omari/memory.md"
 STATE = HOME / ".local/state/omari"
 SAID = STATE / "said.log"
 MOST_LINES, MOST_LETTERS = 60, 300
@@ -103,10 +104,10 @@ def shell_json(*args):
 
 def save(path, text):
   path.parent.mkdir(parents=True, exist_ok=True)
-  new = path.with_name(path.name + ".new")
-  new.write_text(text)
-  new.chmod(0o600)
-  new.replace(path)
+  handle, new = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+  with open(handle, "w") as file:
+    file.write(text)
+  os.replace(new, path)
 
 
 def load(name):
@@ -121,6 +122,14 @@ def now():
 
 
 # ---- память
+
+def memory_text():
+  try:
+    text = MEMORY.read_text()
+  except OSError:
+    return ""
+  return text if not text or text.endswith("\n") else text + "\n"
+
 
 def memories():
   try:
@@ -142,7 +151,7 @@ def remember(text):
     return "Already saved."
   if len(have) >= MOST_LINES:
     return f"NOT saved: there are {MOST_LINES} lines already. Suggest what to forget."
-  save(MEMORY, "\n".join(have + [f"- {now():%d.%m.%Y}: {text}"]) + "\n")
+  save(MEMORY, memory_text() + f"- {now():%d.%m.%Y}: {text}\n")
   return "Saved."
 
 
@@ -154,7 +163,7 @@ def forget(text):
     return "Nothing like that in memory."
   if len(found) > 1:
     return "Several match, say exactly which to forget:\n" + "\n".join(found)
-  save(MEMORY, "".join(line + "\n" for line in have if line != found[0]))
+  save(MEMORY, "".join(line + "\n" for line in memory_text().splitlines() if line != found[0]))
   return "Forgotten: " + found[0][2:]
 
 
@@ -183,10 +192,26 @@ def weather():
   return run("curl", "-fsS", "--max-time", "5", f"https://wttr.in/{quote(place)}?lang=en&format=%C,+%t,+feels+like+%f,+wind+%w", seconds=7)
 
 
+def working():
+  count = 0
+  for path in (HOME / ".local/state/omapult/agents").glob("*.json"):
+    try:
+      count += json.loads(path.read_text()).get("state") == "work"
+    except (OSError, ValueError, AttributeError):
+      pass
+  return count
+
+
+def power(level, status):
+  if level is None:
+    return "no battery, runs on mains"
+  return f"battery {level}%, " + ("NOT plugged in" if status == "Discharging" else "plugged in")
+
+
 def chats():
   """Чаты Клода, которые закончили ход и ждут ответа: (ключ, имя, минут ждёт)."""
   out = []
-  for path in (HOME / ".local/state/pult/agents").glob("*.json"):
+  for path in (HOME / ".local/state/omapult/agents").glob("*.json"):
     try:
       chat = json.loads(path.read_text())
       if chat.get("state") != "wait" or not chat.get("window"):
@@ -250,10 +275,10 @@ def night():
   mine["at"] = time.time()
   save(STATE / "night.json", json.dumps(mine))
   level, status = battery()
-  busy = [c for c in map(lambda p: json.loads(p.read_text() or "{}"), (HOME / ".local/state/pult/agents").glob("*.json")) if c.get("state") == "work"]
+  busy = working()
   print("Done:", ", ".join(dict.fromkeys(did)) or "everything was off already")
-  print(f"Battery: {level}%, {'charging' if status != 'Discharging' else 'NOT plugged in'}")
-  print(f"Claude chats still working: {len(busy)}")
+  print("Power:", power(level, status))
+  print(f"Claude chats still working: {busy}")
   print("You did not lock the screen or put the computer to sleep: it goes dark by itself in a few minutes.")
   print("Reminders for the morning:", reminders() or "none")
   print("Say it in one or two sentences, in their language. If it isn't plugged in and below half, suggest the charger. Wish them good night.")
@@ -274,7 +299,7 @@ def morning():
     level, status = battery()
     print(f"Now: {DAYS[now().weekday()]}, {now():%d.%m.%Y %H:%M}")
     print("Weather:", sky.result() or "unknown")
-    print(f"Computer: battery {level}%, {'not ' if status == 'Discharging' else ''}plugged in; {disk_free():.0f} GB free")
+    print(f"Computer: {power(level, status)}; {disk_free():.0f} GB free")
     print("Restored after the night:", ", ".join(did) or "nothing to restore")
     print("Reminders:", remind.result() or "none")
     waiting = [f"{name} ({minutes:.0f} min)" for _, name, minutes, _ in chats()]
@@ -288,7 +313,7 @@ def quiet_reason():
   """Почему сейчас нельзя подавать голос."""
   if shell_json("lock", "status").get("locked") is not False:
     return "the screen is locked"
-  if shell("omaracle", "status") != "idle":
+  if shell("omari", "status") != "idle":
     return "busy talking"
   if dnd():
     return "do not disturb is on"
@@ -305,7 +330,7 @@ def quiet_reason():
 
 
 def speak(text):
-  shell("omaracle", "remark", text)
+  shell("omari", "remark", text)
   STATE.mkdir(parents=True, exist_ok=True)
   lines = SAID.read_text().splitlines()[-49:] if SAID.exists() else []
   save(SAID, "\n".join(lines + [f"{now():%d.%m.%Y %H:%M} {text}"]) + "\n")

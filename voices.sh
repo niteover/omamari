@@ -1,5 +1,5 @@
 #!/bin/bash
-# Omari's invented Russian voices. Optional: without them Omaracle's own voice speaks.
+# Omari's invented Russian voices. Optional: without them the standard voice from setup-speech.sh speaks.
 # Puts the Shtorm-PocketTTS-RU model (438 MB) and its libraries (about 1 GB) in ~/.local/share/omari-shtorm.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -24,4 +24,5 @@ sed "s#hf://ArtShtorm/Shtorm-PocketTTS-RU/#$home/#" "$home/config.yaml" > "$home
 install -m644 -t "$home/golosa" "$here"/golosa/*.wav
 # Last: the plugin takes this file as the sign that the voice is ready.
 fetch model_fast.safetensors de8ad576d3d549372a34b40df03d6e6b8f668e857dac32f61934e9c5c1da8d52
-echo "The voices are ready. Now run ./install.sh again."
+touch "$home/ready"
+echo "The voices are ready. Now run: omarchy restart shell"

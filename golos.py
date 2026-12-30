@@ -12,7 +12,7 @@ import sys
 import threading
 import warnings
 
-sys.path.insert(0, os.path.expanduser("~/.config/omarchy/plugins/io.github.simonschubert.omaracle"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import speaker
 
 SHTORM = os.path.expanduser("~/.local/share/omari-shtorm/")
@@ -138,7 +138,7 @@ class Golos(speaker.Speaker):
     # Всё грузится сразу, пока ещё слушаем, а не когда уже пора отвечать.
     voice, speed = 0, 1
     try:
-      with open(os.path.expanduser("~/.config/omaracle/settings.json")) as file:
+      with open(os.path.expanduser("~/.config/omari/settings.json")) as file:
         saved = json.load(file)
       voice, speed = int(saved.get("voice", 0)), float(saved.get("speed", 1))
     except (OSError, ValueError, TypeError):

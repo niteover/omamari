@@ -1,0 +1,5 @@
+{
+  "name": "omari",
+  "version": "1.0.0",
+  "description": "With \"before every change\" in Omari's settings, this has Grok ask there, also when rules in ~/.grok or ~/.claude allow everything."
+}

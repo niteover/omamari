@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "niteover.omari",
+  "name": "Omari",
+  "version": "2.0.0",
+  "author": "niteover, Simon Schubert",
+  "license": "MIT",
+  "description": "Talk or type to Mari: she opens apps, finds files, remembers things and asks before anything risky",
+  "repository": "https://github.com/niteover/omarchy-omari",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omari",
+    "description": "Click to talk to Mari, right-click to show or hide her.",
+    "category": "AI",
+    "aliases": [
+      "voice",
+      "talk",
+      "chat",
+      "agent"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

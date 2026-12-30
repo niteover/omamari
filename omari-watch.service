@@ -1,7 +1,0 @@
-[Unit]
-Description=Omari: is there anything worth saying
-
-[Service]
-Type=oneshot
-ExecStart=%h/.local/bin/omari watch
-TimeoutStartSec=60

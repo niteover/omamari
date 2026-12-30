@@ -4,7 +4,7 @@
 
 Помощница для компьютера с [Omarchy](https://omarchy.org). Скажи или напиши ей обычными словами, что нужно: открыть программу, найти файл, узнать, что ест место на диске. Она сделает и ответит. Коротко её зовут Мари.
 
-Сделана на основе [Omaracle](https://github.com/SimonSchubert/omaracle), автор Simon Schubert: голосовой вызов и работа с Клодом оттуда. Здесь добавлены переписка, характер, память, утро и вечер, новый вид.
+Это форк [Omaracle](https://github.com/SimonSchubert/omaracle), автор Simon Schubert: голосовой вызов и работа с Клодом оттуда. Здесь добавлены переписка, характер, память, утро и вечер, новый вид.
 
 <img src="assets/ru/chat.webp" width="760" alt="Переписка с Мари про место на диске">
 
@@ -28,7 +28,7 @@ Super + Alt + D открывает карточку. Пишешь, она отв
 
 ### Помнит
 
-«Запомни, что я пью чай без сахара». «Что ты помнишь?» «Забудь про чай». Всё лежит в обычном файле `~/.config/omaracle/memory.md`, его можно открыть и поправить.
+«Запомни, что я пью чай без сахара». «Что ты помнишь?» «Забудь про чай». Всё лежит в обычном файле `~/.config/omari/memory.md`, его можно открыть и поправить.
 
 ### Утро и вечер
 
@@ -47,32 +47,33 @@ Super + Alt + D открывает карточку. Пишешь, она отв
 ## Что нужно
 
 - Omarchy 4, проверялась на 4.6
-- Claude Code с входом в аккаунт: он думает за неё
+- Claude Code с входом в аккаунт, выбранный агентом по умолчанию: он думает за неё. Выбрать: `omarchy default agent claude`. С другими агентами она тоже ответит, но без своего характера и памяти
 - программа диктовки, выбранная в Omarchy, например Superwhisper или Voxtype: она превращает речь в текст. Для переписки не нужна
 
 ## Установка
 
 ```sh
-omarchy plugin add https://github.com/SimonSchubert/omaracle.git --enable
-git clone https://github.com/niteover/omarchy-omari
-cd omarchy-omari
-./install.sh
-omarchy restart shell
+omarchy plugin add https://github.com/niteover/omarchy-omari.git --enable
 ```
 
 Клавиши добавь в `~/.config/hypr/bindings.lua`:
 
 ```lua
 hl.unbind("SUPER + D")
-o.bind_hold("SUPER + D", "Омари голосом", "omarchy-shell omaracle press", nil, "omarchy-shell omaracle release")
-o.bind("SUPER + ALT + D", "Омари текстом", "omarchy-shell omaracle write")
+o.bind_hold("SUPER + D", "Омари голосом", "omarchy-shell omari press", nil, "omarchy-shell omari release")
+o.bind("SUPER + ALT + D", "Омари текстом", "omarchy-shell omari write")
+```
+
+Клавишу для голоса можно выбрать и без правки файлов: щёлкни по её значку на панели, открой настройки и нажми «выбрать клавиши». Они запишут одну из таких строк, для правого Super или для обычных клавиш:
+
+```lua
+o.bind_hold("SUPER + Super_R", "Omari", "omarchy-shell omari hold", nil, "omarchy-shell omari release", { ignore_mods = true, non_consuming = true })
+o.bind_hold("SUPER + ALT + A", "Omari", "omarchy-shell omari press", nil, "omarchy-shell omari release")
 ```
 
 Проверка: Super + Alt + D, и напиши «привет».
 
-Установщик меняет файлы Omaracle, ставит команду `omari` и таймер, по которому она заговаривает сама. После него разговор начинается заново.
-
-Omari работает с одной версией Omaracle, `62d70ca`, и установщик сам на неё переключит. Новое из более свежих версий Omaracle при этом пропадёт.
+У неё своё имя, настройки и папки, поэтому она может стоять рядом с Omaracle и его не трогает. Клавиши им дай разные.
 
 ## Языки
 
@@ -80,54 +81,50 @@ Omari работает с одной версией Omaracle, `62d70ca`, и ус
 
 ## Чтобы отвечала вслух
 
-Поставь голос Omaracle, он весит 190 МБ. По-китайски он пока не говорит, остальные языки из списка знает.
+Поставь голос, он весит 190 МБ, для установки нужен `uv`. По-китайски он пока не говорит, остальные языки из списка знает.
 
 ```sh
-~/.config/omarchy/plugins/io.github.simonschubert.omaracle/setup-speech.sh
+~/.config/omarchy/plugins/niteover.omari/setup-speech.sh
 ```
 
 Для русского есть ещё шесть придуманных голосов, около 1,5 ГБ. Они включаются, когда в Omarchy выбран русский язык, и для установки нужны `uv` и `ffmpeg`. Послушать их можно заранее в папке `golosa`. Они созданы программой, живых людей за ними нет.
 
 ```sh
-./voices.sh
-./install.sh
+~/.config/omarchy/plugins/niteover.omari/voices.sh
+omarchy restart shell
 ```
 
 После скачивания озвучка работает без интернета. Сама Омари без него не ответит: думает за неё Claude.
 
 ## Характер
 
-Он описан в `~/.config/omaracle/persona.md`. Перепиши под себя, установщик твой файл не тронет.
+Он описан в файле `persona.md` внутри плагина. Чтобы поменять, скопируй его в `~/.config/omari/persona.md` и перепиши: твой важнее, и обновления его не тронут.
 
 ## Что уходит в интернет
 
-Твои слова, записи из памяти и всё, что она читает для ответа, получает Claude, как в обычном Claude Code. Диктовка работает так, как настроена твоя программа. Для погоды название города отправляется на wttr.in. Озвучка делается на компьютере.
+Твои слова, записи из памяти и всё, что она читает для ответа, получает агент по умолчанию, обычно Claude, как в обычном Claude Code. Диктовка работает так, как настроена твоя программа. Для погоды название города отправляется на wttr.in, а если место в Omarchy не задано, приблизительное определяет `geo.omarchy.org`. Озвучка делается на компьютере.
 
 ## Если что-то не так
 
 - **Super + D ничего не делает.** Проверь клавиши в `bindings.lua` и выполни `omarchy restart shell`.
 - **Не слышит.** Программа диктовки должна быть выбрана в Omarchy: Setup, Defaults, Dictation.
 - **Отвечает только текстом.** Не поставлен голос, см. выше, или в настройках выключено чтение вслух.
-- **После обновления Omaracle вернулся старый вид.** Запусти `./install.sh` ещё раз.
 - **Другое.** Напиши в [Issues](https://github.com/niteover/omarchy-omari/issues), приложи версию Omarchy и снимок.
 
 ## Обновление
 
 ```sh
-cd omarchy-omari
-git pull && ./install.sh
+omarchy plugin update niteover.omari
 omarchy restart shell
 ```
 
 ## Удаление
 
 ```sh
-systemctl --user disable --now omari-watch.timer
-omarchy plugin remove io.github.simonschubert.omaracle
-rm ~/.local/bin/omari ~/.config/systemd/user/omari-watch.service ~/.config/systemd/user/omari-watch.timer
+omarchy plugin remove niteover.omari
 ```
 
-Останутся память и характер в `~/.config/omaracle`, голоса в `~/.local/share/omari-shtorm` и служебные записи в `~/.local/state/omari`. Их и клавиши из `bindings.lua` убери сам. Если нужен обычный Omaracle, поставь его заново первой командой из установки.
+Останутся память и характер в `~/.config/omari`, голоса в `~/.local/share/omari` и `~/.local/share/omari-shtorm` и служебные записи в `~/.local/state/omari`. Их и клавиши из `bindings.lua` убери сам.
 
 ## Подходит к ней
 
@@ -137,4 +134,4 @@ rm ~/.local/bin/omari ~/.config/systemd/user/omari-watch.service ~/.config/syste
 
 ## Лицензии
 
-MIT, как и у Omaracle. Русские голоса: модель [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU), CC BY 4.0, скачивается отдельно. Шрифт [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One): SIL OFL 1.1. Портрет Мари нарисован нейросетью (ChatGPT).
+MIT, как и у Omaracle: его код, автор Simon Schubert, лежит в основе (версия 1.2.2, коммит `62d70ca`). Русские голоса: модель [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU), CC BY 4.0, скачивается отдельно. Шрифт [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One): SIL OFL 1.1. Портрет Мари нарисован нейросетью (ChatGPT).
