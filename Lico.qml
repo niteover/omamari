@@ -20,6 +20,9 @@ ShaderEffect {
   property vector2d origin: Qt.vector2d(228 - glide, Math.max(0, Math.min(1, (1536 - height / zoom) / 900)) * 195)
   property var portrait: art
   property real shut: 1
+  // Подмигнуть одним глазом.
+  property real wink: 0
+  function winkOnce() { blink.stop(); if (!wake.running) shut = 0; winking.restart() }
   property real talk: 0
   property real pulse: 0
   // Думает: огонёк мигает. Слушает: горит и откликается на голос.
@@ -44,6 +47,12 @@ ShaderEffect {
     NumberAnimation { target: root; property: "shut"; to: 0; duration: Style.duration(170); easing.type: Easing.OutCubic }
   }
   SequentialAnimation {
+    id: winking
+    NumberAnimation { target: root; property: "wink"; to: 1; duration: 90 }
+    PauseAnimation { duration: 260 }
+    NumberAnimation { target: root; property: "wink"; to: 0; duration: 150; easing.type: Easing.OutCubic }
+  }
+  SequentialAnimation {
     id: blink
     NumberAnimation { target: root; property: "shut"; to: 1; duration: 70 }
     PauseAnimation { duration: 45 }
@@ -53,7 +62,7 @@ ShaderEffect {
     running: root.awake && Style.duration(100) > 0
     repeat: true
     interval: 3200
-    onTriggered: { interval = 2200 + Math.random() * 3800; if (!wake.running) blink.restart() }
+    onTriggered: { interval = 2200 + Math.random() * 3800; if (!wake.running && !winking.running) blink.restart() }
   }
   Timer {
     running: root.awake && root.talking && Style.duration(100) > 0

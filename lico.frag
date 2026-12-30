@@ -11,6 +11,7 @@ layout(std140,binding=0) uniform buf {
  float zoom;
  float corner;
  float ring;
+ float wink;
  vec2 extent;
  vec2 origin;
 };
@@ -18,7 +19,7 @@ layout(binding=1) uniform sampler2D portrait;
 vec2 dx,dy;
 vec3 art(vec2 p){ return textureGrad(portrait,p/vec2(1024.,1536.),dx,dy).rgb; }
 // Веко: ресницы едут вниз, над ними кожа.
-vec3 lid(vec3 col,vec2 p,vec2 c,float tilt,float halfw,float up,float down){
+vec3 lid(vec3 col,vec2 p,vec2 c,float tilt,float halfw,float up,float down,float shut){
  mat2 r=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt));
  vec2 q=r*(p-c);
  float s=1.-(q.x/halfw)*(q.x/halfw);
@@ -47,8 +48,8 @@ void main(){
   float fade=1.-smoothstep(28.,62.,below);
   col=below<gap?mix(vec3(.30,.07,.09),vec3(.62,.2,.2),smoothstep(gap*.45,gap,below)):art(p-vec2(0.,gap*fade));
  } else col=art(p);
- col=lid(col,p,vec2(591.,478.),-.29,54.,24.,33.);
- col=lid(col,p,vec2(401.,528.),-.04,50.,26.,33.);
+ col=lid(col,p,vec2(591.,478.),-.29,54.,24.,33.,max(shut,wink));
+ col=lid(col,p,vec2(401.,528.),-.04,50.,26.,33.,shut);
  float d=length(p-vec2(744.,503.));
  col+=vec3(1.,.48,.24)*lamp*(exp(-d*d/900.)*.75+exp(-d*d/90.)*.6);
  vec2 k=min(at,vec2(1e4,extent.y-at.y));

@@ -22,7 +22,7 @@ Hold Super + D and speak. She looks up from the bottom of the screen, listens an
 
 ### Gets out of the way
 
-**×** drops what she's doing and closes her. **–** turns her into a small blinking circle at the bottom of the screen while she keeps working. A dot on it means an answer is waiting: click to read it.
+**×** drops what she's doing and closes her. **–** turns her into a small blinking circle at the bottom of the screen while she keeps working. When the answer is ready she hops, winks and shows its first words: click to read the rest.
 
 ### Asks first
 
