@@ -30,4 +30,6 @@ What you say, her memory notes and what she reads to answer go to Claude, as in 
 
 Based on Omaracle by Simon Schubert, MIT; these changes are MIT too. Voice model: [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU), CC BY 4.0. Dela Gothic One: SIL OFL 1.1.
 
+Mari's portrait was generated with ChatGPT.
+
 [Русский](README.md)

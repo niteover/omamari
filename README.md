@@ -83,3 +83,5 @@ rm ~/.local/bin/omari ~/.config/systemd/user/omari-watch.service ~/.config/syste
 Основа: [Omaracle](https://github.com/SimonSchubert/omaracle), автор Simon Schubert, MIT. Эти правки тоже MIT.
 
 Модель голоса: [Shtorm-PocketTTS-RU](https://huggingface.co/ArtShtorm/Shtorm-PocketTTS-RU), CC BY 4.0, скачивается отдельно. Шрифт [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One): SIL OFL 1.1.
+
+Портрет Мари нарисован нейросетью (ChatGPT).
