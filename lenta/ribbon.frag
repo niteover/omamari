@@ -1,0 +1,54 @@
+#version 440
+layout(location=0) in vec2 qt_TexCoord0;
+layout(location=0) out vec4 fragColor;
+layout(std140,binding=0) uniform buf {
+ mat4 qt_Matrix;
+ float qt_Opacity;
+ float clockTime;
+ float eye;
+ float listening;
+ float speaking;
+ float energy;
+ float spread;
+};
+layout(binding=1) uniform sampler2D portrait;
+void main(){
+ vec2 p=(qt_TexCoord0-.5)*vec2(224.,44.);
+ float w=57.+54.*spread;
+ float h=11.+10.*eye;
+ float d=length(p/vec2(w,h));
+ float aa=max(fwidth(d),.001);
+ float mask=1.-smoothstep(1.-aa,1.+aa,d);
+ vec3 ink=vec3(.035,.035,.051);
+ vec3 blue=vec3(.30,.42,1.);
+ vec3 orange=vec3(1.,.48,.24);
+ float x=p.x/(w-14.);
+ float f=max(0.,1.-x*x);
+ float t=clockTime;
+ float j=round(x*24.);
+ float mag=.42+energy*8.*(.15+.85*(.5+.5*sin(j*.46-8.*t)))*f*f;
+ float pulse=.5+2.*f*f*pow(.5+.5*cos(j*.24-t*6.),5.);
+ float bar=length(vec2((24.*x-j)*(w-14.)/24.,max(0.,abs(p.y)-mix(pulse,mag,listening))));
+ float bars=(1.-smoothstep(.42,1.,bar))*(.28+.72*f*f)*step(abs(j),24.);
+ vec3 col=mix(ink,mix(blue,orange,listening),bars*(1.-speaking));
+ float y=(.56+.8*energy)*sin(10.*x-9.*t)*cos(4.*x+3.*t)*f*f*9.*speaking;
+ float turn=sin(5.4*x-3.6*t+.7);
+ float r=.22+pow(f,1.4)*(.65+(1.95+energy*1.35)*turn*turn)*speaking;
+ float z=(p.y-y)/r;
+ float a=x*.5+.5;
+ float m=.52+.09*sin(3.*t);
+ vec3 tint=mix(vec3(.32,.46,1.),vec3(.73,.80,1.),smoothstep(.15,.4,a));
+ tint=mix(tint,vec3(1.,.95,.85),smoothstep(.38,m,a));
+ tint=mix(tint,orange,smoothstep(m,.94,a));
+ float dist=abs(p.y-y)-r;
+ float alpha=speaking*smoothstep(0.,.52,f);
+ col+=tint*.17*exp(-abs(z)*.85)*alpha;
+ tint*=1.-.33*smoothstep(-.4,1.,z);
+ tint+=vec3(.17)*exp(-25.*(z+.65)*(z+.65));
+ col=mix(col,tint,alpha*(1.-smoothstep(-.35,.35,dist)));
+ vec2 uv=(mat2(.9725,-.2328,.2328,.9725)*p/.342+vec2(498.,502.))/vec2(1024.,1536.);
+ float aperture=length(p/vec2(106.,max(.01,20.*eye)));
+ float reveal=(1.-smoothstep(.98,1.02,aperture))*smoothstep(0.,.18,eye);
+ col=mix(col,texture(portrait,uv).rgb,reveal);
+ fragColor=vec4(col,1.)*mask*qt_Opacity;
+}

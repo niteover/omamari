@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Руки Омари: память, ритуалы, редкие замечания."""
+import fcntl
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
+HOME = Path.home()
+MEMORY = HOME / ".config/omaracle/memory.md"
+STATE = HOME / ".local/state/omari"
+SAID = STATE / "said.log"
+MOST_LINES, MOST_LETTERS = 60, 300
+# Замечания: не чаще трёх в день, с перерывом полтора часа, ночью тишина.
+PER_DAY, GAP_S = 3, 90 * 60
+DAYS = "понедельник вторник среда четверг пятница суббота воскресенье".split()
+SECRET = re.compile(r"парол|password|passwd|токен|token|api.?key|ключ доступа|cvv|пин.?код|\b(?:\d[ -]?){13,19}\b|\b(?:sk|ghp|xox)[-_]\w{8,}", re.I)
+
+
+def run(*command, seconds=6, text=None):
+  """Вывод команды или пустая строка: ничто здесь не должно ни падать, ни висеть."""
+  try:
+    done = subprocess.run(command, input=text, capture_output=True, text=True, timeout=seconds)
+    return done.stdout.strip() if done.returncode == 0 else ""
+  except (OSError, subprocess.SubprocessError):
+    return ""
+
+
+def shell(*args):
+  return run("omarchy-shell", *args)
+
+
+def shell_json(*args):
+  try:
+    return json.loads(shell(*args))
+  except ValueError:
+    return {}
+
+
+def save(path, text):
+  path.parent.mkdir(parents=True, exist_ok=True)
+  new = path.with_name(path.name + ".new")
+  new.write_text(text)
+  new.chmod(0o600)
+  new.replace(path)
+
+
+def load(name):
+  try:
+    return json.loads((STATE / name).read_text())
+  except (OSError, ValueError):
+    return {}
+
+
+def now():
+  return datetime.now()
+
+
+# ---- память
+
+def memories():
+  try:
+    return [line for line in MEMORY.read_text().splitlines() if line.startswith("- ")]
+  except OSError:
+    return []
+
+
+def remember(text):
+  text = " ".join(text.split())
+  if not text:
+    return "Нечего запоминать."
+  if SECRET.search(text):
+    return "НЕ записано: похоже на пароль, ключ или номер карты. Такое в памяти не храним."
+  if len(text) > MOST_LETTERS:
+    return f"НЕ записано: длиннее {MOST_LETTERS} знаков. Сожми до сути."
+  have = memories()
+  if any(line.split(": ", 1)[-1].lower() == text.lower() for line in have):
+    return "Это уже записано."
+  if len(have) >= MOST_LINES:
+    return f"НЕ записано: в памяти уже {MOST_LINES} строк. Предложи, что забыть."
+  save(MEMORY, "\n".join(have + [f"- {now():%d.%m.%Y}: {text}"]) + "\n")
+  return "Записано."
+
+
+def forget(text):
+  text = " ".join(text.lower().split())
+  have = memories()
+  found = [line for line in have if text and text in line.lower()]
+  if not found:
+    return "Такого в памяти нет."
+  if len(found) > 1:
+    return "Подходит несколько, уточни дословно, что забыть:\n" + "\n".join(found)
+  save(MEMORY, "".join(line + "\n" for line in have if line != found[0]))
+  return "Забыто: " + found[0][2:]
+
+
+# ---- датчики
+
+def battery():
+  for path in glob.glob("/sys/class/power_supply/*/type"):
+    folder = Path(path).parent
+    try:
+      if (folder / "type").read_text().strip() == "Battery" and (folder / "capacity").exists():
+        return int((folder / "capacity").read_text()), (folder / "status").read_text().strip()
+    except (OSError, ValueError):
+      pass
+  return None, ""
+
+
+def disk_free():
+  s = os.statvfs("/")
+  return s.f_bavail * s.f_frsize / 1e9
+
+
+def weather():
+  place = run("omarchy-weather-location")
+  if not place:
+    return ""
+  return run("curl", "-fsS", "--max-time", "5", f"https://wttr.in/{quote(place)}?lang=ru&format=%C,+%t,+ощущается+%f,+ветер+%w", seconds=7)
+
+
+def chats():
+  """Чаты Клода, которые закончили ход и ждут ответа: (ключ, имя, минут ждёт)."""
+  out = []
+  for path in (HOME / ".local/state/pult/agents").glob("*.json"):
+    try:
+      chat = json.loads(path.read_text())
+      if chat.get("state") != "wait" or not chat.get("window"):
+        continue
+      start = Path(f"/proc/{int(chat['pid'])}/stat").read_text().rsplit(")", 1)[1].split()[19]
+      if start == str(chat.get("pidStart")):
+        out.append((f"{path.stem}:{chat['at']}", str(chat.get("name") or "без имени"), (time.time() - chat["at"]) / 60, chat["window"]))
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+      pass
+  return out
+
+
+def reminders():
+  try:
+    return "; ".join(json.dumps(r, ensure_ascii=False) for r in json.loads(run("omarchy-reminder", "show", "--json")).get("reminders", []))
+  except ValueError:
+    return ""
+
+
+# ---- ритуалы
+
+def dnd():
+  return shell("notifications", "isDnd") == "on"
+
+
+def nightlight():
+  try:
+    return json.loads(run("omarchy-toggle-nightlight", "--status"))["enabled"]
+  except (ValueError, KeyError):
+    return None
+
+
+def playing():
+  """Плееры, которые сейчас играют."""
+  out = []
+  for line in run("busctl", "--user", "list", "--no-legend", "--no-pager").splitlines():
+    name = line.split()[0]
+    if name.startswith("org.mpris.MediaPlayer2."):
+      state = run("busctl", "--user", "get-property", name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "PlaybackStatus", seconds=3)
+      if "Playing" in state:
+        out.append(name)
+  return out
+
+
+def night():
+  did, mine = [], load("night.json")
+  if not dnd():
+    shell("notifications", "setDnd", "on")
+    if dnd():
+      mine["dnd"] = True
+      did.append("уведомления затихли")
+  if nightlight() is False:
+    run("omarchy-toggle-nightlight", seconds=10)
+    if nightlight():
+      mine["night"] = True
+      did.append("включён тёплый свет")
+  for name in playing():
+    run("busctl", "--user", "call", name, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", "Pause", seconds=3)
+    did.append("музыка на паузе")
+  shell("-q", "omarchy.indicators", "refresh")
+  mine["at"] = time.time()
+  save(STATE / "night.json", json.dumps(mine))
+  level, status = battery()
+  busy = [c for c in map(lambda p: json.loads(p.read_text() or "{}"), (HOME / ".local/state/pult/agents").glob("*.json")) if c.get("state") == "work"]
+  print("Сделано:", ", ".join(dict.fromkeys(did)) or "всё уже было выключено")
+  print(f"Батарея: {level}%, {'заряжается' if status != 'Discharging' else 'НЕ на зарядке'}")
+  print(f"Чаты Клода, которые ещё работают: {len(busy)}")
+  print("Экран не блокировала и ноутбук не усыпляла: он сам погаснет через несколько минут.")
+  print("Напоминания на утро:", reminders() or "нет")
+  print("Скажи одной-двумя фразами. Если не на зарядке и меньше половины, посоветуй воткнуть. Пожелай спокойной ночи.")
+
+
+def morning():
+  mine, did = load("night.json"), []
+  if mine.get("dnd") and dnd():
+    shell("notifications", "setDnd", "off")
+    did.append("уведомления снова включены")
+  if mine.get("night") and nightlight():
+    run("omarchy-toggle-nightlight", seconds=10)
+    did.append("тёплый свет выключен")
+  shell("-q", "omarchy.indicators", "refresh")
+  (STATE / "night.json").unlink(missing_ok=True)
+  with ThreadPoolExecutor() as pool:
+    sky, remind = pool.submit(weather), pool.submit(reminders)
+    level, status = battery()
+    print(f"Сейчас: {DAYS[now().weekday()]}, {now():%d.%m.%Y %H:%M}")
+    print("Погода:", sky.result() or "не узнала")
+    print(f"Ноутбук: батарея {level}%, {'не ' if status == 'Discharging' else ''}на зарядке; свободно {disk_free():.0f} ГБ")
+    print("Вернула после ночи:", ", ".join(did) or "ничего менять не пришлось")
+    print("Напоминания:", remind.result() or "нет")
+    waiting = [f"{name} ({minutes:.0f} мин)" for _, name, minutes, _ in chats()]
+    print("Чаты ждут ответа:", ", ".join(waiting) or "нет")
+  print("Расскажи тремя-четырьмя короткими фразами: погода, напоминания, и только если что-то не так, про это. Не читай список подряд.")
+
+
+# ---- замечания
+
+def count(n, one, few, many):
+  n = round(n)
+  word = many if n % 100 in range(11, 15) else one if n % 10 == 1 else few if n % 10 in (2, 3, 4) else many
+  return f"{n} {word}"
+
+
+def variants(key, *lines):
+  """По кругу, чтобы не повторяться."""
+  return lines[int(time.time() / 60) % len(lines)]
+
+
+def quiet_reason():
+  """Почему сейчас нельзя подавать голос."""
+  if shell_json("lock", "status").get("locked") is not False:
+    return "экран заблокирован"
+  if shell("omaracle", "status") != "idle":
+    return "занята разговором"
+  if dnd():
+    return "режим «не беспокоить»"
+  if shell_json("idle", "status").get("idle") is not False or run("pgrep", "-f", "^/usr/lib/omarchy-screensaver/"):
+    return "за ноутбуком никого"
+  if run("pactl", "list", "source-outputs", "short"):
+    return "микрофон занят"
+  try:
+    if json.loads(run("hyprctl", "activeworkspace", "-j")).get("hasfullscreen"):
+      return "что-то на весь экран"
+  except ValueError:
+    return "не вижу экран"
+  return ""
+
+
+def speak(text):
+  shell("omaracle", "remark", text)
+  STATE.mkdir(parents=True, exist_ok=True)
+  lines = SAID.read_text().splitlines()[-49:] if SAID.exists() else []
+  save(SAID, "\n".join(lines + [f"{now():%d.%m.%Y %H:%M} {text}"]) + "\n")
+
+
+def find(state):
+  """Что стоило бы сказать: (ключ, срочно ли, текст, когда можно повторить)."""
+  t, hour, day = time.time(), now().hour, f"{now():%Y-%m-%d}"
+  level, status = battery()
+  percent = count(level or 0, "процент", "процента", "процентов")
+  if status != "Discharging":
+    state.pop("battery", None)
+  elif level is not None and level <= 20 and not state.get("battery"):
+    yield "battery", True, variants("b", f"Батареи {percent}. Воткни зарядку, пока я ещё с тобой.", f"Осталось {percent}. Я бы поискала розетку."), None
+  free = disk_free()
+  if free < 8 and t - state.get("disk", 0) > 3 * 86400:
+    yield "disk", False, f"На диске осталось {count(free, 'гигабайт', 'гигабайта', 'гигабайт')}. Пора прибраться, могу показать, что его ест.", t
+  if state.get("away_since") and 6 <= hour < 13 and state.get("morning") != day:
+    yield "morning", False, variants("m", "Доброе утро. Скажешь то же самое в ответ, и я расскажу, что сегодня.", "Доброе утро. Я на месте. Позови, расскажу, что тебя ждёт."), day
+  focus = ""
+  try:
+    focus = json.loads(run("hyprctl", "activewindow", "-j") or "{}").get("address", "")
+  except ValueError:
+    pass
+  for key, name, minutes, window in chats():
+    if 20 <= minutes <= 60 and window != focus and key != state.get("chat") and state.get("chat_day") != day:
+      span = count(minutes, "минуту", "минуты", "минут")
+      yield "chat", False, variants("c", f"Клод в окне {name} закончил и ждёт тебя уже {span}.", f"Кстати, в окне {name} тебя ждут, уже {span}."), key
+      break
+
+
+def watch(dry=False):
+  STATE.mkdir(parents=True, exist_ok=True)
+  with open(STATE / ".lock", "w") as lock:
+    try:
+      fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+      return
+    state, t = load("watch.json"), time.time()
+    reason = quiet_reason()
+    if reason not in ("за ноутбуком никого", "экран заблокирован"):
+      # Долго не было: значит, спал. Приветствие ждёт удобной минуты до обеда.
+      if state.get("seen") and t - state["seen"] > 5 * 3600:
+        state["away_since"] = state["seen"]
+      state["seen"] = t
+    if state.get("off") or t < state.get("quiet_until", 0):
+      reason = reason or "просили помолчать"
+    today = f"{now():%Y-%m-%d}"
+    if state.get("day") != today:
+      state["day"], state["count"] = today, 0
+    clock = now().hour * 60 + now().minute
+    asleep = clock >= 23 * 60 + 30 or clock < 6 * 60
+    spent = state["count"] >= PER_DAY or t - state.get("last", 0) < GAP_S
+    for key, urgent, text, mark in ([] if reason and not dry else find(state)):
+      held = not urgent and (asleep or spent)
+      if dry:
+        print(f"{'промолчала бы' if held or reason else 'сказала бы'}: {text}")
+        continue
+      if held:
+        continue
+      speak(text)
+      state["last"], state["count"] = t, state["count"] + (not urgent)
+      state[key] = mark if mark is not None else True
+      if key == "chat":
+        state["chat_day"] = today
+      if key == "morning":
+        state.pop("away_since", None)
+      break
+    if now().hour >= 13:
+      state.pop("away_since", None)
+    if dry:
+      print("сейчас:", reason or ("ночь, молчу" if asleep else "лимит на сегодня или перерыв" if spent else "можно говорить"))
+    else:
+      save(STATE / "watch.json", json.dumps(state, ensure_ascii=False))
+
+
+def initiative():
+  """Для настроек шарика: on, off или до какого часа молчит."""
+  state = load("watch.json")
+  if state.get("off"):
+    return "off"
+  until = state.get("quiet_until", 0)
+  return f"{datetime.fromtimestamp(until):%H:%M}" if until > time.time() else "on"
+
+
+def hush(args):
+  if args[:1] == ["state"]:
+    return initiative()
+  STATE.mkdir(parents=True, exist_ok=True)
+  with open(STATE / ".lock", "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    state = load("watch.json")
+    word = args[0] if args else "3"
+    if word == "off":
+      state["off"], answer = True, "Сама больше не заговорю, пока не попросят обратно (omari quiet on)."
+    elif word == "on":
+      state.pop("off", None)
+      state["quiet_until"], answer = 0, "Снова могу подавать голос."
+    else:
+      try:
+        hours = min(max(float(word), 0.1), 168)
+      except ValueError:
+        return "Нужно число часов, off или on."
+      state["quiet_until"] = time.time() + hours * 3600
+      answer = f"Молчу до {(now() + timedelta(hours=hours)):%d.%m %H:%M}."
+    save(STATE / "watch.json", json.dumps(state, ensure_ascii=False))
+    return answer
+
+
+HELP = """omari remember "факт" | forget "кусок строки" | memory
+omari morning | night
+omari said            что я недавно сказала сама
+omari quiet ЧАСЫ|off|on|state   не заговаривать самой
+omari watch [--dry]   проверка по таймеру"""
+
+
+def main():
+  command, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+  if command == "remember":
+    print(remember(" ".join(args)))
+  elif command == "forget":
+    print(forget(" ".join(args)))
+  elif command == "memory":
+    print("\n".join(memories()) or "Память пуста.")
+  elif command == "morning":
+    morning()
+  elif command == "night":
+    night()
+  elif command == "said":
+    print("\n".join(SAID.read_text().splitlines()[-10:]) if SAID.exists() else "Сама ещё ничего не говорила.")
+  elif command == "quiet":
+    print(hush(args))
+  elif command == "watch":
+    watch("--dry" in args)
+  else:
+    print(HELP)
+
+
+main()

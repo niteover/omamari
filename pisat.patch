@@ -1,0 +1,415 @@
+diff --git i/Bubble.qml w/Bubble.qml
+index 1b31e37..5a836f9 100644
+--- i/Bubble.qml
++++ w/Bubble.qml
+@@ -23,16 +23,26 @@ OverlayWindow {
+   readonly property alias orbArea: touch
+   readonly property alias orbItem: orb
+   readonly property bool setting: voice.setting && voice.ask === null
+-  readonly property bool cardShown: !dragging && (voice.ask !== null || voice.reading || voice.setting || near)
++  // В переписке лента с портретом и свечение не нужны: лицо уже в карточке.
++  readonly property bool ribbon: !voice.chatting
++  // Переписка и настройки живут в карточке Мари (Chat.qml), голосовые ответы в маленькой.
++  readonly property bool chatting: voice.chatting || setting
++  readonly property bool typing: chat.typing
++  readonly property bool cardShown: !dragging && !chatting && (voice.ask !== null || voice.reading || near)
+   readonly property var room: ({left: 6, right: Math.max(6,width-orb.width-6), top: Style.bar.sizeHorizontal+4, bottom: Math.max(40,height-orb.height-14)})
+ 
+   shown: (voice.opened || previewing) && !voice.locked
+   // The agent and the user work in the windows below.
+-  shownKeyboardFocus: voice.recording ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
++  shownKeyboardFocus: voice.recording || voice.grabbing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
++  Connections {
++    target: root.voice
++    function onGrabbingChanged() { if (root.voice.grabbing) chat.take() }
++  }
+   WlrLayershell.namespace: "omaracle"
+   mask: Region {
+-    item: root.dragging ? everything : orb
++    item: root.dragging || root.voice.grabbing ? everything : root.ribbon ? orb : null
+     Region { item: root.cardShown ? card : null }
++    Region { item: chat.shown ? chat : null }
+   }
+ 
+   function settle() {
+@@ -94,12 +104,29 @@ OverlayWindow {
+   // Long enough to cross from the bubble to its card.
+   Timer {
+     interval: root.near ? 400 : 500
+-    running: root.shown && !root.previewing && root.near !== (touch.containsMouse || cardHover.hovered) && !root.dragging
++    running: root.shown && !root.previewing && root.near !== (touch.containsMouse || cardHover.hovered || chatHover.hovered) && !root.dragging
+     onTriggered: root.near = !root.near
+   }
+   onNearChanged: voice.hovered = near
+ 
+   Item { id: everything; anchors.fill: parent }
++  MouseArea {
++    anchors.fill: parent
++    enabled: root.voice.grabbing
++    acceptedButtons: Qt.AllButtons
++    onPressed: root.voice.letGo()
++  }
++  function spotX(w) {
++    var beside = ribbon ? -w - Style.space(4) : orb.width - w
++    return Place.within(edge === "right" ? orb.x + beside : edge === "left" ? orb.x + (ribbon ? orb.width + Style.space(4) : 0)
++      : orb.x + (orb.width - w) / 2, Style.gapsOut, width - w - Style.gapsOut)
++  }
++  function spotY(h) {
++    // On a small screen it rather covers the orb than leaves the screen.
++    return Place.within(edge === "bottom" ? orb.y + (ribbon ? -h - Style.space(4) : orb.height - h)
++      : edge === "top" ? orb.y + (ribbon ? orb.height + Style.space(4) : 0)
++      : orb.y + (orb.height - h) / 2, room.top + Style.gapsOut, height - h - Style.gapsOut)
++  }
+ 
+   PixelBin {
+     id: bin
+@@ -163,7 +190,7 @@ OverlayWindow {
+   ShaderEffect {
+     id: halo
+     anchors.fill: parent
+-    opacity: root.activeVoice && root.shown ? 1 : 0
++    opacity: root.activeVoice && root.shown && root.ribbon ? 1 : 0
+     visible: opacity > 0
+     Behavior on opacity { NumberAnimation { duration: 390; easing.type: Easing.InOutSine } }
+     property real shift: root.drift
+@@ -176,6 +203,7 @@ OverlayWindow {
+   }
+   Item {
+     id: orb
++    visible: root.ribbon
+     width: Math.round(224 * (0.76 + root.orbSize*.12))
+     height: Math.round(44 * (0.76 + root.orbSize*.12))
+     Image {
+@@ -251,13 +279,10 @@ OverlayWindow {
+ 
+   BorderSurface {
+     id: card
+-    width: Style.space(root.setting ? 476 : 320)
++    width: Style.space(320)
+     height: column.implicitHeight + contentTopInset + contentBottomInset
+-    x: root.edge === "right" ? orb.x - width - Style.space(4) : root.edge === "left" ? orb.x + orb.width + Style.space(4)
+-      : Place.within(orb.x + (orb.width - width) / 2, Style.gapsOut, root.width - width - Style.gapsOut)
+-    // On a small screen it rather covers the orb than leaves the screen.
+-    y: Place.within(root.edge === "bottom" ? orb.y - height - Style.space(4) : root.edge === "top" ? orb.y + orb.height + Style.space(4)
+-      : orb.y + (orb.height - height) / 2, root.room.top + Style.gapsOut, root.height - height - Style.gapsOut)
++    x: root.spotX(width)
++    y: root.spotY(height)
+     radius: Style.cornerRadius
+     padding: Style.spacing.popupPadding
+     color: Commons.Color.popups.background
+@@ -277,7 +302,7 @@ OverlayWindow {
+ 
+       Label {
+         width: parent.width
+-        visible: !root.setting && (root.near || root.voice.ask !== null)
++        visible: (root.near || root.voice.ask !== null)
+         elide: Text.ElideRight
+         wrapMode: Text.NoWrap
+         color: Commons.Color.muted
+@@ -286,7 +311,7 @@ OverlayWindow {
+ 
+       Label {
+         width: parent.width
+-        visible: !root.setting && root.near && root.voice.you !== ""
++        visible: root.near && root.voice.you !== ""
+         maximumLineCount: 3
+         elide: Text.ElideRight
+         color: Commons.Color.muted
+@@ -296,7 +321,7 @@ OverlayWindow {
+       Flickable {
+         width: parent.width
+         height: Math.min(answer.implicitHeight, Style.space(260))
+-        visible: !root.setting && root.voice.reply !== ""
++        visible: root.voice.reply !== ""
+         clip: true
+         contentHeight: answer.implicitHeight
+         boundsBehavior: Flickable.StopAtBounds
+@@ -338,15 +363,9 @@ OverlayWindow {
+         }
+       }
+ 
+-      SettingsView {
+-        width: parent.width
+-        visible: root.setting
+-        voice: root.voice
+-      }
+-
+       Flow {
+         width: parent.width
+-        visible: root.near || root.voice.ask !== null || root.setting
++        visible: root.near || root.voice.ask !== null
+         spacing: Style.space(8)
+ 
+         Button {
+@@ -362,26 +381,41 @@ OverlayWindow {
+           onClicked: root.voice.tell({ do: "answer", id: root.voice.ask.id, allow: false })
+         }
+         Button {
+-          visible: !root.setting && (root.voice.phase !== "idle" || root.voice.speaking) && root.voice.ask === null
++          visible: (root.voice.phase !== "idle" || root.voice.speaking) && root.voice.ask === null
+           text: root.voice.strings.t(root.voice.phase === "working" || root.voice.phase === "idle" ? "stop" : "cancel")
+           onClicked: root.voice.tell({ do: "cancel" })
+         }
+         Button {
+-          visible: !root.setting && root.voice.phase === "idle" && root.voice.you !== ""
++          visible: root.voice.phase === "idle" && root.voice.you !== ""
+           text: root.voice.strings.t("new")
+           onClicked: root.voice.tell({ do: "new" })
+         }
+         Button {
+-          visible: !root.setting && root.voice.canSpeak
++          visible: root.voice.ask === null && root.voice.phase !== "listening"
++          text: "написать"
++          onClicked: root.voice.write()
++        }
++        Button {
++          visible: root.voice.canSpeak
+           text: root.voice.strings.t(root.voice.muted ? "unmute" : "mute")
+           onClicked: root.voice.tell({ do: "mute" })
+         }
+         Button {
+           visible: root.voice.ask === null
+-          text: root.voice.strings.t(root.setting ? "done" : "settings")
+-          onClicked: root.setting ? root.voice.setting = false : root.voice.showSettings()
++          text: root.voice.strings.t("settings")
++          onClicked: root.voice.showSettings()
+         }
+       }
+     }
+   }
++
++  Chat {
++    id: chat
++    voice: root.voice
++    shown: root.shown && root.contentRevealed && root.chatting && !root.dragging
++    tallest: root.height * 0.62
++    x: root.spotX(width)
++    y: root.spotY(height)
++    HoverHandler { id: chatHover; enabled: chat.shown }
++  }
+ }
+diff --git i/Choices.qml w/Choices.qml
+index 42745c0..9909980 100644
+--- i/Choices.qml
++++ w/Choices.qml
+@@ -22,7 +22,7 @@ Item {
+     verticalAlignment: Text.AlignVCenter
+     textFormat: Text.PlainText
+     text: root.label
+-    color: Commons.Color.muted
++    color: Qt.alpha(Commons.Color.popups.text, 0.6)
+     font.family: Style.font.family
+     font.pixelSize: Style.font.body
+     wrapMode: Text.Wrap
+diff --git i/SettingsView.qml w/SettingsView.qml
+index f607cce..b4af220 100644
+--- i/SettingsView.qml
++++ w/SettingsView.qml
+@@ -230,11 +230,17 @@ Column {
+     label: root.strings.t("set.folder")
+     options: [{ value: "", label: root.home(String(root.now.folder)) }]
+     value: "-"
+-    onPicked: if (!picker.running) picker.running = true
++    onPicked: if (!picker.running) {
++      // Окну выбора папки нужны мышь и клавиатура.
++      root.voice.recording = false
++      root.voice.grabbing = false
++      picker.running = true
++    }
+   }
+ 
+   Process {
+     id: picker
++    onExited: root.voice.grab()
+     command: ["omarchy-file-select", "--directory", "--title", root.strings.t("set.folder")]
+     stdout: StdioCollector {
+       onStreamFinished: {
+diff --git i/Voice.qml w/Voice.qml
+index 74e7e89..b85b9d9 100644
+--- i/Voice.qml
++++ w/Voice.qml
+@@ -48,13 +48,15 @@ Item {
+     if (speaking) tell({ do: "hush" })
+     opened = false
+   }
+-  onOpenedChanged: if (!opened) { reading = false; setting = false }
++  onOpenedChanged: if (!opened) { reading = false; setting = false; chatting = false; grabbing = false }
+   onNoticeChanged: if (notice !== "") reading = true
+ 
+   function showSettings() {
++    if (phase === "listening" || phase === "transcribing") tell({ do: "unlisten" })
+     tell({ do: "settings" })
+     open()
+     setting = true
++    grabbing = true
+   }
+ 
+   function talk() { press(); release() }
+@@ -113,6 +115,34 @@ Item {
+     tell({ do: "say", text: text })
+   }
+ 
++  // Переписка текстом: карточка со строкой ввода. past: прежние реплики этого разговора.
++  property bool chatting: false
++  property bool grabbing: false
++  readonly property bool writing: chatting && grabbing
++  property var past: []
++  function write() {
++    if (locked) return
++    if (writing && !setting) { close(); return }
++    if (phase === "listening" || phase === "transcribing") tell({ do: "unlisten" })
++    notice = ""
++    setting = false
++    chatting = true
++    grabbing = true
++    open()
++  }
++  // Печатал сам хозяин, поэтому текст может ответить и на открытый вопрос.
++  // Клавиатура у карточки, пока не щёлкнут мимо: фокус ходит за мышью, и буквы улетали бы в чужое окно.
++  function grab() { if (chatting || setting) grabbing = true }
++  function letGo() { if (setting) close(); else grabbing = false }
++  signal untyped(string text)
++  function type(text, about) {
++    if (locked) return false
++    if (text.length > 20000) { notice = "Слишком длинно: больше 20 000 знаков за раз не возьму."; return false }
++    notice = ""
++    tell({ do: "type", text: text, about: about })
++    return true
++  }
++
+   property bool voiced: false
+   function remark(text) {
+     if (locked || phase !== "idle") return
+@@ -139,6 +169,7 @@ Item {
+     case "level": level = Number(e.level) || 0; break
+     case "you":
+       reading = false
++      if (you !== "") past = past.concat([{ you: you, reply: reply }]).slice(-30)
+       you = String(e.text)
+       voiced = false
+       reply = ""
+@@ -178,13 +209,19 @@ Item {
+       canSpeak = e.installed === true
+       muted = e.muted === true
+       break
++    case "untyped":
++      untyped(String(e.text))
++      notice = e.why === "gone" ? "Этот вопрос уже закрыт, ответ не отправлен."
++        : e.why === "late" ? "Вопрос появился, пока ты печатал. Прочитай его и отправь ответ ещё раз."
++        : "Не поняла, это да или нет? Напиши яснее или нажми кнопку."
++      break
+     case "unheard": notice = strings.t("unheard"); break
+     case "terminal": notice = strings.t("terminal").arg(String(e.agent)); break
+     case "forgotten":
+       asks = []
+       step = ""
+-      if (e.idle === true) opened = false
+-      else { you = ""; reply = "" }
++      if (e.idle === true) { if (!grabbing && !setting) opened = false }
++      else { you = ""; reply = ""; past = [] }
+       break
+     case "error":
+       notice = strings.t("error." + String(e.what)).arg(String(e.detail))
+@@ -209,10 +246,10 @@ Item {
+   // Hide only the overlay. Keep the conversation available for a follow-up.
+   Timer {
+     id: dismiss
+-    interval: root.notice !== "" ? 4000 :
++    interval: root.chatting ? Math.min(60000, 8000 + 50 * root.reply.length) : root.notice !== "" ? 4000 :
+       root.reading && !root.voiced ? Math.min(4000, 1600 + 24 * root.reply.length) : 700
+     running: root.opened && root.phase === "idle" && !root.speaking &&
+-      !root.holding && !root.recording && !root.hovered && !root.setting &&
++      !root.writing && !root.grabbing && !root.holding && !root.recording && !root.hovered && !root.setting &&
+       root.ask === null && !bubble.dragging && !bubble.orbArea.containsMouse
+     onTriggered: root.opened = false
+   }
+@@ -274,6 +311,8 @@ Item {
+     function show(): void { root.opened ? root.close() : root.open() }
+     function end(): void { root.end() }
+     function cancel(): void { root.tell({ do: "cancel" }) }
++    function write(): void { root.write() }
++    function typing(): bool { return bubble.typing }
+     function say(text: string): void { root.say(text) }
+     function remark(text: string): void { root.remark(text) }
+     function fresh(): void { root.tell({ do: "new" }) }
+diff --git i/test/test_voice.py w/test/test_voice.py
+index 861b6e1..8cb7ad2 100644
+--- i/test/test_voice.py
++++ w/test/test_voice.py
+@@ -657,6 +657,22 @@ class Conversation(unittest.TestCase):
+     self.voice.on_command({"do": "answer", "id": "r", "allow": True})
+     self.voice.agent.answer.assert_called_once_with("r", True, None)
+ 
++  def test_typed_text_answers_only_the_question_it_was_typed_for(self):
++    self.voice.asks_in = "ru"
++    self.voice.busy, self.voice.asks, self.voice.state = True, ["r"], "asking"
++    for text, about, why in (("да", None, "late"), ("нет", None, "late"), ("нет", "old", "gone"), ("положи в загрузки", "old", "gone")):
++      self.voice.on_command({"do": "type", "text": text, "about": about})
++      self.assertEqual(self.out[-1], ("untyped", {"text": text, "why": why}))
++    self.voice.agent.answer.assert_not_called()
++    self.voice.agent.interrupt.assert_not_called()
++    self.voice.agent.prompt.assert_not_called()
++    self.voice.on_command({"do": "lock", "locked": True})
++    self.voice.on_command({"do": "type", "text": "да", "about": "r"})
++    self.voice.agent.answer.assert_not_called()
++    self.voice.on_command({"do": "lock", "locked": False})
++    self.voice.on_command({"do": "type", "text": "да", "about": "r"})
++    self.voice.agent.answer.assert_called_once_with("r", True, None)
++
+   def test_text_from_other_programs_asks_when_no_question_is_open(self):
+     with mock.patch.object(self.voice, "said") as said:
+       self.voice.on_command({"do": "say", "text": "what time is it"})
+diff --git i/voice.py w/voice.py
+index 75c7cc4..196c800 100644
+--- i/voice.py
++++ w/voice.py
+@@ -433,6 +433,7 @@ class Voice:
+     self.speechless = False
+     self.told_speechless = False
+     self.aloud = False
++    self.typed = False
+     self.lang = base(os.environ.get("LANG") or "en")
+     # The language the bubble asks in, and the only one a yes counts in.
+     self.asks_in = "en"
+@@ -650,6 +651,32 @@ class Voice:
+         return
+       self.aloud = command.get("aloud") is True
+       self.said(str(command["text"]).strip()[:safe.TEXT], None)
++    elif do == "unlisten":
++      # Начали печатать: микрофон больше не нужен, а работа агента идёт дальше.
++      self.drop_recording()
++      self.drop_transcription()
++      self.settle()
++    elif do == "type" and str(command.get("text") or "").strip():
++      # Напечатано в карточке самой Омари: как сказанное, но ответ текстом.
++      if self.locked:
++        self.emit("error", what="locked", detail="")
++        return
++      text, about = str(command["text"]).strip()[:safe.TEXT], command.get("about")
++      unclear = words.unclear(text)
++      brief = unclear or words.verdict(text, self.asks_in) is not None
++      now = self.asks[0] if self.asks else None
++      why = "gone" if about and about != now else "late" if now and not about and brief else "unclear" if now and about and unclear and words.verdict(text, self.asks_in) is None else ""
++      if why:
++        # Ответ не на тот вопрос ничего не решает и не останавливает, текст возвращается в строку.
++        self.emit("untyped", text=text, why=why)
++        return
++      self.drop_recording()
++      self.drop_transcription()
++      self.hush()
++      self.aloud, self.lang = False, "ru"
++      self.typed = True
++      self.said(text, about)
++      self.typed = False
+     elif do == "remark":
+       text = " ".join(str(command.get("text") or "").split())[:300]
+       if text and not self.locked and self.state == "idle" and not self.busy and not self.asks and not self.mouth.busy:
+@@ -863,6 +890,8 @@ class Voice:
+       if trouble:
+         self.hand_over(name, text, trouble)
+         return
++    if self.typed and not self.speaks():
++      text += "\n\n(Typed, not spoken; your answer is read on the screen, not aloud: write numbers as digits, and links, paths and commands exactly. Plain text, no Markdown.)"
+     self.prompted = text
+     if self.agent or self.start(name, folder, Session.last(folder, name)):
+       self.busy = True

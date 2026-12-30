@@ -1,0 +1,244 @@
+diff --git i/Bubble.qml w/Bubble.qml
+index 18ad43e..1b31e37 100644
+--- i/Bubble.qml
++++ w/Bubble.qml
+@@ -12,8 +12,8 @@ OverlayWindow {
+ 
+   required property var voice
+ 
+-  property string edge: Place.EDGES[0]
+-  property real along: Place.START
++  property string edge: "bottom"
++  property real along: 0.5
+   property int orbSize: Place.SIZE
+   readonly property int orbSizes: Place.SIZES.length
+   property bool resizing: false
+@@ -24,9 +24,9 @@ OverlayWindow {
+   readonly property alias orbItem: orb
+   readonly property bool setting: voice.setting && voice.ask === null
+   readonly property bool cardShown: !dragging && (voice.ask !== null || voice.reading || voice.setting || near)
+-  readonly property var room: Place.room(width, height, orb.width, Style.bar.sizeHorizontal)
++  readonly property var room: ({left: 6, right: Math.max(6,width-orb.width-6), top: Style.bar.sizeHorizontal+4, bottom: Math.max(40,height-orb.height-14)})
+ 
+-  shown: voice.opened
++  shown: (voice.opened || previewing) && !voice.locked
+   // The agent and the user work in the windows below.
+   shownKeyboardFocus: voice.recording ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+   WlrLayershell.namespace: "omaracle"
+@@ -71,7 +71,7 @@ OverlayWindow {
+   // Only written: the shell would read a file of any size.
+   FileView {
+     id: place
+-    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omaracle-place.json"
++    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omaracle-ribbon-place.json"
+     preload: false
+     printErrors: false
+   }
+@@ -81,6 +81,7 @@ OverlayWindow {
+     stderr: StdioCollector {}
+     stdout: StdioCollector {
+       onStreamFinished: {
++        if (!text.trim()) return
+         var saved = Place.parse(text)
+         root.edge = saved.edge
+         root.along = saved.along
+@@ -93,7 +94,7 @@ OverlayWindow {
+   // Long enough to cross from the bubble to its card.
+   Timer {
+     interval: root.near ? 400 : 500
+-    running: root.near !== (touch.containsMouse || cardHover.hovered) && !root.dragging
++    running: root.shown && !root.previewing && root.near !== (touch.containsMouse || cardHover.hovered) && !root.dragging
+     onTriggered: root.near = !root.near
+   }
+   onNearChanged: voice.hovered = near
+@@ -111,22 +112,95 @@ OverlayWindow {
+     Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+   }
+ 
+-  Orb {
++  // Preview drives only the graphics. A real session always takes priority.
++  property bool previewing: false
++  property real elapsed: 0
++  property real cycle: 0
++  property real drift: 0
++  property real kick: 0
++  property real envelope: 0
++  readonly property string stage: previewing ? (elapsed < 3.3 ? "listening" : elapsed < 4.65 ? "working" : "speaking") : voice.orbMode
++  readonly property bool activeVoice: stage !== "idle" && !setting
++  property real listenMix: stage === "listening" ? 1 : 0
++  property real speakMix: stage === "speaking" ? 1 : 0
++  property real reveal: stage === "idle" || stage === "asking" || glance.running ? 1 : 0
++  Behavior on listenMix { NumberAnimation { duration: 280; easing.type: Easing.InOutSine } }
++  Behavior on speakMix { NumberAnimation { duration: 300; easing.type: Easing.InOutSine } }
++  Behavior on reveal { NumberAnimation { duration: 350; easing.type: Easing.InOutSine } }
++  function preview() {
++    if (voice.opened || voice.locked || voice.phase !== "idle") return
++    elapsed = 0
++    previewing = true
++    glance.restart()
++  }
++  onStageChanged: {
++    if (stage === "listening" || stage === "speaking") glance.restart()
++    else glance.stop()
++  }
++  onShownChanged: {
++    if (shown) { settle(); if (activeVoice) glance.restart() }
++    else { kick = 0; envelope = 0; near = false }
++  }
++  Timer { id: glance; interval: root.stage === "speaking" ? 520 : 980 }
++  FrameAnimation {
++    running: root.shown && (root.activeVoice || halo.opacity > 0)
++    onTriggered: {
++      var dt = Math.min(.06, frameTime)
++      root.cycle += dt
++      root.drift = (root.drift + dt*(root.stage === "working" ? .54 : .17)) % 1
++      if (root.previewing) {
++        root.elapsed += dt
++        if (root.elapsed > 7.65 || root.voice.opened || root.voice.locked) root.previewing = false
++      }
++      root.kick *= Math.exp(-dt*5.2)
++      var t = root.cycle
++      var level = root.previewing ? .47+.24*Math.sin(9*t)+.18*Math.sin(16*t) : root.voice.level
++      var target = root.stage === "listening" ? level : root.stage === "speaking" ?
++        (root.previewing ? level : .18+.1*Math.sin(t*7)+.72*root.kick) : .55+.17*Math.sin(5.5*t)
++      root.envelope += (Math.max(0,Math.min(1,target))-root.envelope)*(1-Math.exp(-dt*14))
++    }
++  }
++  ShaderEffect {
++    id: halo
++    anchors.fill: parent
++    opacity: root.activeVoice && root.shown ? 1 : 0
++    visible: opacity > 0
++    Behavior on opacity { NumberAnimation { duration: 390; easing.type: Easing.InOutSine } }
++    property real shift: root.drift
++    property real clockTime: root.cycle
++    property real energy: root.envelope
++    property real listening: root.listenMix
++    property real speaking: root.speakMix
++    property vector2d extent: Qt.vector2d(width,height)
++    fragmentShader: Qt.resolvedUrl("halo.frag.qsb")
++  }
++  Item {
+     id: orb
+-    cols: Place.SIZES[root.orbSize]
+-    dot: 2
+-    rest: 0.6
+-    framed: true
+-    mode: root.voice.orbMode
+-    level: root.voice.level
+-    listenColor: root.voice.listenColor
+-
++    width: Math.round(224 * (0.76 + root.orbSize*.12))
++    height: Math.round(44 * (0.76 + root.orbSize*.12))
++    Image {
++      id: artwork
++      visible: false
++      source: Qt.resolvedUrl("OmariRadio.png")
++      mipmap: true
++    }
++    ShaderEffect {
++      anchors.fill: parent
++      property var portrait: artwork
++      property real clockTime: root.cycle
++      property real eye: root.reveal
++      property real listening: root.listenMix
++      property real speaking: root.speakMix
++      property real energy: root.envelope
++      property real spread: Math.max(eye,listening,speaking)
++      fragmentShader: Qt.resolvedUrl("ribbon.frag.qsb")
++    }
+     Behavior on x { enabled: !root.dragging && !root.resizing && root.contentRevealed; NumberAnimation { duration: Style.duration(250); easing.type: Easing.OutCubic } }
+     Behavior on y { enabled: !root.dragging && !root.resizing && root.contentRevealed; NumberAnimation { duration: Style.duration(250); easing.type: Easing.OutCubic } }
+ 
+     Connections {
+       target: root.voice
+-      function onWord() { orb.beat() }
++      function onWord() { root.kick = 1 }
+     }
+ 
+     MouseArea {
+@@ -140,16 +214,17 @@ OverlayWindow {
+ 
+       onPressed: function(mouse) { grabbed = Qt.point(mouse.x, mouse.y) }
+       onPositionChanged: function(mouse) {
+-        if (!(pressedButtons & Qt.LeftButton)) return
++        if (root.previewing || !(pressedButtons & Qt.LeftButton)) return
+         var dx = mouse.x - grabbed.x, dy = mouse.y - grabbed.y
+         if (!root.dragging && Math.hypot(dx, dy) < 6) return
+         root.dragging = true
+         orb.x = Place.within(orb.x + dx, root.room.left, root.room.right)
+         orb.y = Place.within(orb.y + dy, root.room.top, root.room.bottom)
+-        root.overBin = Place.reaches(orb, bin)
++        root.overBin = Math.hypot(orb.x+orb.width/2-bin.x-bin.width/2, orb.y+orb.height/2-bin.y-bin.height/2) < 42
+       }
+       onReleased: function(mouse) {
+-        if (root.dragging) root.drop()
++        if (root.previewing) { root.previewing = false; root.dragging = false; root.settle() }
++        else if (root.dragging) root.drop()
+         else if (mouse.button === Qt.RightButton) root.voice.tell({ do: "cancel" })
+         else root.voice.talk()
+       }
+diff --git i/Voice.qml w/Voice.qml
+index faa84f5..74e7e89 100644
+--- i/Voice.qml
++++ w/Voice.qml
+@@ -113,23 +113,10 @@ Item {
+     tell({ do: "say", text: text })
+   }
+ 
+-  // Омари заговорила сама: сказала и через 12 секунд спряталась, если её не звали.
+-  property bool visiting: false
+   property bool voiced: false
+   function remark(text) {
+     if (locked || phase !== "idle") return
+-    visiting = visiting || !opened
+     tell({ do: "remark", text: text })
+-    leaving.restart()
+-  }
+-  Timer {
+-    id: leaving
+-    interval: 12000
+-    onTriggered: {
+-      if (root.hovered || root.speaking) { restart(); return }
+-      if (root.visiting && root.phase === "idle" && root.you === "" && !root.setting) root.opened = false
+-      root.visiting = false
+-    }
+   }
+ 
+   function stepKey(verb) {
+@@ -185,7 +172,7 @@ Item {
+       break
+     case "speaking": speaking = true; voiced = true; break
+     case "word": word(); break
+-    case "quiet": speaking = false; break
++    case "quiet": speaking = false; streaming = false; break
+     case "settings":
+       settings = e
+       canSpeak = e.installed === true
+@@ -219,10 +206,15 @@ Item {
+ 
+   Timer { id: quiet; interval: 900; onTriggered: root.streaming = false }
+ 
++  // Hide only the overlay. Keep the conversation available for a follow-up.
+   Timer {
+-    interval: root.voiced && root.notice === "" ? 3000 : Math.min(15000, 3000 + 40 * (root.reply.length + root.notice.length))
+-    running: root.reading && root.phase === "idle" && !root.speaking && !root.hovered
+-    onTriggered: root.reading = false
++    id: dismiss
++    interval: root.notice !== "" ? 4000 :
++      root.reading && !root.voiced ? Math.min(4000, 1600 + 24 * root.reply.length) : 700
++    running: root.opened && root.phase === "idle" && !root.speaking &&
++      !root.holding && !root.recording && !root.hovered && !root.setting &&
++      root.ask === null && !bubble.dragging && !bubble.orbArea.containsMouse
++    onTriggered: root.opened = false
+   }
+ 
+   Process {
+@@ -287,6 +279,7 @@ Item {
+     function fresh(): void { root.tell({ do: "new" }) }
+     function settings(): void { root.showSettings() }
+     function mute(): void { root.tell({ do: "mute" }) }
++    function preview(): void { bubble.preview() }
+     function status(): string { return root.phase }
+   }
+ }

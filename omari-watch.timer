@@ -1,0 +1,9 @@
+[Unit]
+Description=Омари поглядывает раз в три минуты
+
+[Timer]
+OnCalendar=*:0/3
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

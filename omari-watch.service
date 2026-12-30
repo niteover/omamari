@@ -1,0 +1,7 @@
+[Unit]
+Description=Омари: стоит ли заговорить самой
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/omari watch
+TimeoutStartSec=60
