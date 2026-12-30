@@ -10,6 +10,7 @@ layout(std140,binding=0) uniform buf {
  float lamp;
  float zoom;
  float corner;
+ float ring;
  vec2 extent;
  vec2 origin;
 };
@@ -53,5 +54,6 @@ void main(){
  vec2 k=min(at,vec2(1e4,extent.y-at.y));
  float a=1.;
  if(k.x<corner&&k.y<corner) a=1.-smoothstep(corner-.5,corner+.5,length(vec2(corner)-k));
+ if(ring>.5){ float r=extent.x*.5; a=1.-smoothstep(r-1.2,r-.2,length(at-extent*.5)); }
  fragColor=vec4(col,1.)*a*qt_Opacity;
 }

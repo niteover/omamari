@@ -20,6 +20,10 @@ Hold Super + D and speak. She looks up from the bottom of the screen, listens an
 
 <img src="assets/voice.webp" width="760" alt="A voice call: her eyes, the sound wave, the answer">
 
+### Gets out of the way
+
+**×** drops what she's doing and closes her. **–** turns her into a small blinking circle at the bottom of the screen while she keeps working. A dot on it means an answer is waiting: click to read it.
+
 ### Asks first
 
 When something looks risky she shows exactly what she's about to do and waits for your yes. In settings you can have her ask before every change.

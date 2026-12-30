@@ -38,10 +38,37 @@ Item {
   readonly property var ask: asks.length > 0 ? asks[0] : null
   readonly property string orbMode: (phase === "working" || phase === "idle") && (streaming || speaking) ? "speaking" : phase === "transcribing" ? "working" : phase
 
-  function open() { opened = true }
+  // Свёрнута: внизу живой кружок (Krug.qml), дело идёт дальше. Закрыта: бросила всё и сама не вернётся.
+  property bool tucked: false
+  // В свёрнутой есть ответ, которого ещё не видели и не слышали.
+  property bool ready: false
+  // Развернулась только ради вопроса, потом свернётся обратно.
+  property bool peeking: false
+  property bool shut: false
+  readonly property bool canTuck: ask === null && phase !== "listening"
+  function open() { tucked = false; ready = false; peeking = false; shut = false; opened = true }
   function end() {
     tell({ do: "end" })
     opened = false
+    tucked = false
+    ready = false
+    peeking = false
+    asks = []
+    shut = true
+  }
+  function tuck() {
+    if (!canTuck) return
+    ready = false
+    peeking = false
+    opened = false
+    tucked = true
+  }
+  // Вопрос закрыт: развернулась только ради него, значит, обратно в кружок.
+  function tuckBack() { if (peeking && asks.length === 0) tuck() }
+  // Ответ готов. Свёрнутая остаётся свёрнутой и зажигает огонёк, если ответ не прозвучал вслух.
+  function finished(failed) {
+    if (tucked) { if (failed || !voiced) ready = true }
+    else if (!shut) open()
   }
   function close() {
     if (phase === "listening") tell({ do: "cancel" })
@@ -75,6 +102,7 @@ Item {
     running: root.off
     onTriggered: {
       root.opened = false
+      root.tucked = false
       root.holding = false
       root.waiting = []
       // What is said from now on waits for a new one instead of going to this one as it ends.
@@ -101,6 +129,7 @@ Item {
   function hold() {
     if (locked) return
     notice = ""
+    shut = false
     holding = true
     tell({ do: "press", modifier: true })
     if (!opened) heldLong.restart()
@@ -123,8 +152,11 @@ Item {
   function write() {
     if (locked) return
     if (writing && !setting) { close(); return }
-    if (phase === "listening" || phase === "transcribing") tell({ do: "unlisten" })
-    notice = ""
+    // Из кружка: сказанное ещё распознаётся, а ошибку ещё не прочитали.
+    if (!tucked) {
+      if (phase === "listening" || phase === "transcribing") tell({ do: "unlisten" })
+      notice = ""
+    }
     setting = false
     chatting = true
     grabbing = true
@@ -146,6 +178,7 @@ Item {
   property bool voiced: false
   function remark(text) {
     if (locked || phase !== "idle") return
+    shut = false
     tell({ do: "remark", text: text })
   }
 
@@ -171,6 +204,7 @@ Item {
       reading = false
       if (you !== "") past = past.concat([{ you: you, reply: reply }]).slice(-30)
       you = String(e.text)
+      ready = false
       voiced = false
       reply = ""
       step = ""
@@ -189,19 +223,28 @@ Item {
       streaming = false
       break
     case "ask":
+      // Опоздал: её уже закрыли, значит, нет.
+      if (shut) { tell({ do: "answer", id: e.id, allow: false }); break }
       asks = asks.concat([e])
       tell({ do: "speak", text: strings.t("ask").arg(stepText(String(e.verb), String(e.what))),
              english: english("ask").arg(english(stepKey(String(e.verb))).arg(String(e.what))), lang: Commons.I18n.language })
+      var back = tucked || peeking
       open()
+      peeking = back
       break
-    case "unask": asks = asks.filter(function(a) { return a.id !== e.id }); break
+    case "unask":
+      asks = asks.filter(function(a) { return a.id !== e.id })
+      tuckBack()
+      break
     case "done":
       asks = []
+      tuckBack()
       step = ""
       if (e.error) notice = strings.t("error.agent").arg(String(e.error))
-      open()
+      finished(!!e.error)
       break
-    case "speaking": speaking = true; voiced = true; break
+    // Прочитанный вслух вопрос ещё не ответ.
+    case "speaking": speaking = true; if (asks.length === 0) voiced = true; break
     case "word": word(); break
     case "quiet": speaking = false; streaming = false; break
     case "settings":
@@ -221,11 +264,12 @@ Item {
       asks = []
       step = ""
       if (e.idle === true) { if (!grabbing && !setting) opened = false }
-      else { you = ""; reply = ""; past = [] }
+      else { you = ""; reply = ""; past = []; tucked = false }
       break
     case "error":
+      if (e.what === "agent" || e.what === "stuck") { asks = []; tuckBack() }
       notice = strings.t("error." + String(e.what)).arg(String(e.detail))
-      open()
+      finished(true)
       break
     }
   }
@@ -274,7 +318,7 @@ Item {
       root.speaking = false
       root.asks = []
       root.phase = "idle"
-      if (code !== 0) root.notice = strings.t("error.backend")
+      if (code !== 0) { root.notice = strings.t("error.backend"); root.ready = root.tucked }
       if (root.waiting.length > 0) Qt.callLater(function() { backend.running = true })
     }
   }
@@ -299,6 +343,7 @@ Item {
   }
 
   Bubble { id: bubble; voice: root }
+  Krug { voice: root }
   readonly property alias bubble: bubble
 
   // Every three minutes: is there anything worth saying.
@@ -314,6 +359,7 @@ Item {
     function toggle(): void { root.toggle() }
     function show(): void { root.opened ? root.close() : root.open() }
     function end(): void { root.end() }
+    function tuck(): void { root.tuck() }
     function cancel(): void { root.tell({ do: "cancel" }) }
     function write(): void { root.write() }
     function typing(): bool { return bubble.typing }

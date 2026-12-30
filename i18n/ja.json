@@ -89,6 +89,8 @@
   "mari.back": "チャットに戻る",
   "mari.toSettings": "設定",
   "mari.askHint": "はい、いいえ、または別の指示",
+  "mari.tuck": "最小化",
+  "mari.close": "閉じる",
   "mari.message": "メッセージ",
   "mari.write": "文字で書く",
   "mari.long": "長すぎます。一度に2万文字までです。",

@@ -89,6 +89,8 @@
   "mari.back": "back to the chat",
   "mari.toSettings": "settings",
   "mari.askHint": "yes, no, or what to do instead",
+  "mari.tuck": "minimize",
+  "mari.close": "close",
   "mari.message": "Message",
   "mari.write": "type",
   "mari.long": "Too long: 20,000 characters at a time is my limit.",

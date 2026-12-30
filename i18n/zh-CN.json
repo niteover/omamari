@@ -89,6 +89,8 @@
   "mari.back": "返回聊天",
   "mari.toSettings": "设置",
   "mari.askHint": "是、否，或说说该怎么做",
+  "mari.tuck": "最小化",
+  "mari.close": "关闭",
   "mari.message": "消息",
   "mari.write": "打字",
   "mari.long": "太长了：一次最多 20,000 个字符。",

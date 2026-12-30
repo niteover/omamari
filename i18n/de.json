@@ -89,6 +89,8 @@
   "mari.back": "zurück zum Chat",
   "mari.toSettings": "Einstellungen",
   "mari.askHint": "ja, nein oder was stattdessen",
+  "mari.tuck": "minimieren",
+  "mari.close": "schließen",
   "mari.message": "Nachricht",
   "mari.write": "schreiben",
   "mari.long": "Zu lang: mehr als 20.000 Zeichen auf einmal gehen nicht.",

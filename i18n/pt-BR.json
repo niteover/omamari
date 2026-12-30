@@ -89,6 +89,8 @@
   "mari.back": "voltar à conversa",
   "mari.toSettings": "ajustes",
   "mari.askHint": "sim, não ou o que fazer em vez disso",
+  "mari.tuck": "minimizar",
+  "mari.close": "fechar",
   "mari.message": "Mensagem",
   "mari.write": "escrever",
   "mari.long": "Longo demais: o limite é de 20.000 caracteres por vez.",

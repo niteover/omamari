@@ -11,11 +11,13 @@ ShaderEffect {
   property bool listening: false
   property real level: 0
   // Кусок рисунка: в низкой карточке лицо, в высокой открываются плечи и куртка.
-  readonly property real zoom: width / 560
+  property real zoom: width / 560
   readonly property real corner: Math.max(0, Style.cornerRadius - 2)
+  // 1: вырезать кругом (свёрнутая).
+  property real ring: 0
   readonly property vector2d extent: Qt.vector2d(width, height)
   property real glide: awake ? 0 : 26
-  readonly property vector2d origin: Qt.vector2d(228 - glide, Math.max(0, Math.min(1, (1536 - height / zoom) / 900)) * 195)
+  property vector2d origin: Qt.vector2d(228 - glide, Math.max(0, Math.min(1, (1536 - height / zoom) / 900)) * 195)
   property var portrait: art
   property real shut: 1
   property real talk: 0

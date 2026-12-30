@@ -43,6 +43,7 @@ OverlayWindow {
     item: root.dragging || root.voice.grabbing ? everything : root.ribbon ? orb : null
     Region { item: root.cardShown ? card : null }
     Region { item: chat.shown ? chat : null }
+    Region { item: keys.shown ? keys : null }
   }
 
   function settle() {
@@ -266,6 +267,48 @@ OverlayWindow {
       }
       onExited: scrolled = 0
       onCanceled: if (root.dragging) { root.overBin = false; root.drop() }
+    }
+  }
+
+  // Свернуть и закрыть: всегда рядом с лентой, на саму ленту не заходят.
+  BorderSurface {
+    id: keys
+    readonly property bool shown: root.shown && root.contentRevealed && root.ribbon && !root.dragging && !root.previewing
+    readonly property bool upright: root.edge === "left" || root.edge === "right"
+    readonly property bool fits: orb.x + orb.width + Style.space(6) + width <= root.width - Style.gapsOut
+    width: buttons.width + 2 * Style.space(3)
+    height: buttons.height + 2 * Style.space(3)
+    x: Math.round(upright ? (root.edge === "left" ? orb.x : orb.x + orb.width - width)
+      : fits ? orb.x + orb.width + Style.space(6) : orb.x - width - Style.space(6))
+    y: Math.round(!upright ? orb.y + (orb.height - height) / 2
+      : orb.y - height - Style.space(6) >= root.room.top ? orb.y - height - Style.space(6) : orb.y + orb.height + Style.space(6))
+    radius: Style.cornerRadius
+    color: Commons.Color.popups.background
+    borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, 1)
+    opacity: shown ? 1 : 0
+    visible: opacity > 0
+    Behavior on opacity { NumberAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+    Row {
+      id: buttons
+      anchors.centerIn: parent
+      spacing: Style.space(2)
+      PanelActionButton {
+        enabled: root.voice.canTuck
+        foreground: Commons.Color.popups.text
+        fontFamily: "JetBrainsMono Nerd Font"
+        size: Style.space(28) | 1
+        iconText: "\u{F0374}"
+        tooltipText: root.voice.strings.t("mari.tuck")
+        onClicked: root.voice.tuck()
+      }
+      PanelActionButton {
+        foreground: Commons.Color.popups.text
+        fontFamily: "JetBrainsMono Nerd Font"
+        size: Style.space(28) | 1
+        iconText: "\u{F0156}"
+        tooltipText: root.voice.strings.t("mari.close")
+        onClicked: root.voice.end()
+      }
     }
   }
 

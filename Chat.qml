@@ -196,6 +196,23 @@ BorderSurface {
             else root.voice.write()
           }
         }
+        PanelActionButton {
+          visible: !root.settings
+          enabled: root.voice.canTuck
+          fontFamily: "JetBrainsMono Nerd Font"
+          size: Style.space(30) | 1
+          iconText: "\u{F0374}"
+          tooltipText: root.voice.strings.t("mari.tuck")
+          onClicked: root.voice.tuck()
+        }
+        PanelActionButton {
+          fontFamily: "JetBrainsMono Nerd Font"
+          size: Style.space(30) | 1
+          iconText: "\u{F0156}"
+          tooltipText: root.voice.strings.t("mari.close")
+          // Из настроек уходят, не бросая начатого дела.
+          onClicked: root.settings ? root.voice.close() : root.voice.end()
+        }
       }
     }
 
