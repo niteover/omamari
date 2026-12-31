@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Руки Мари: память, ритуалы, редкие замечания."""
 import fcntl
+import functools
 import glob
 import json
+import math
 import os
 import re
 import subprocess
@@ -97,7 +99,8 @@ def shell(*args):
 
 def shell_json(*args):
   try:
-    return json.loads(shell(*args))
+    data = json.loads(shell(*args))
+    return data if isinstance(data, dict) else {}
   except ValueError:
     return {}
 
@@ -112,7 +115,8 @@ def save(path, text):
 
 def load(name):
   try:
-    return json.loads((STATE / name).read_text())
+    data = json.loads((STATE / name).read_text())
+    return data if isinstance(data, dict) else {}
   except (OSError, ValueError):
     return {}
 
@@ -125,19 +129,26 @@ def now():
 
 def memory_text():
   try:
-    text = MEMORY.read_text()
-  except OSError:
+    return MEMORY.read_text()
+  except FileNotFoundError:
     return ""
-  return text if not text or text.endswith("\n") else text + "\n"
 
 
 def memories():
-  try:
-    return [line for line in MEMORY.read_text().splitlines() if line.startswith("- ")]
-  except OSError:
-    return []
+  return [line for line in memory_text().splitlines() if line.startswith("- ")]
 
 
+def memory_edit(action):
+  @functools.wraps(action)
+  def locked(text):
+    MEMORY.parent.mkdir(parents=True, exist_ok=True)
+    with open(MEMORY.with_suffix(".lock"), "a") as lock:
+      fcntl.flock(lock, fcntl.LOCK_EX)
+      return action(text)
+  return locked
+
+
+@memory_edit
 def remember(text):
   text = " ".join(text.split())
   if not text:
@@ -151,10 +162,14 @@ def remember(text):
     return "Already saved."
   if len(have) >= MOST_LINES:
     return f"NOT saved: there are {MOST_LINES} lines already. Suggest what to forget."
-  save(MEMORY, memory_text() + f"- {now():%d.%m.%Y}: {text}\n")
+  page = memory_text()
+  if page and not page.endswith("\n"):
+    page += "\n"
+  save(MEMORY, page + f"- {now():%d.%m.%Y}: {text}\n")
   return "Saved."
 
 
+@memory_edit
 def forget(text):
   text = " ".join(text.lower().split())
   have = memories()
@@ -163,7 +178,8 @@ def forget(text):
     return "Nothing like that in memory."
   if len(found) > 1:
     return "Several match, say exactly which to forget:\n" + "\n".join(found)
-  save(MEMORY, "".join(line + "\n" for line in memory_text().splitlines() if line != found[0]))
+  save(MEMORY, "".join(line for line in memory_text().splitlines(keepends=True)
+                       if line.rstrip("\r\n") != found[0]))
   return "Forgotten: " + found[0][2:]
 
 
@@ -192,16 +208,6 @@ def weather():
   return run("curl", "-fsS", "--max-time", "5", f"https://wttr.in/{quote(place)}?lang=en&format=%C,+%t,+feels+like+%f,+wind+%w", seconds=7)
 
 
-def working():
-  count = 0
-  for path in (HOME / ".local/state/omapult/agents").glob("*.json"):
-    try:
-      count += json.loads(path.read_text()).get("state") == "work"
-    except (OSError, ValueError, AttributeError):
-      pass
-  return count
-
-
 def power(level, status):
   if level is None:
     return "no battery, runs on mains"
@@ -219,7 +225,7 @@ def chats():
       start = Path(f"/proc/{int(chat['pid'])}/stat").read_text().rsplit(")", 1)[1].split()[19]
       if start == str(chat.get("pidStart")):
         out.append((f"{path.stem}:{chat['at']}", str(chat.get("name") or "unnamed"), (time.time() - chat["at"]) / 60, chat["window"]))
-    except (OSError, ValueError, KeyError, IndexError, TypeError):
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
       pass
   return out
 
@@ -227,7 +233,7 @@ def chats():
 def reminders():
   try:
     return "; ".join(json.dumps(r, ensure_ascii=False) for r in json.loads(run("omarchy-reminder", "show", "--json")).get("reminders", []))
-  except ValueError:
+  except (ValueError, TypeError, AttributeError):
     return ""
 
 
@@ -240,7 +246,7 @@ def dnd():
 def nightlight():
   try:
     return json.loads(run("omarchy-toggle-nightlight", "--status"))["enabled"]
-  except (ValueError, KeyError):
+  except (ValueError, KeyError, TypeError):
     return None
 
 
@@ -254,6 +260,16 @@ def playing():
       if "Playing" in state:
         out.append(name)
   return out
+
+
+def working():
+  count = 0
+  for path in (HOME / ".local/state/omapult/agents").glob("*.json"):
+    try:
+      count += json.loads(path.read_text()).get("state") == "work"
+    except (OSError, ValueError, AttributeError):
+      pass
+  return count
 
 
 def night():
@@ -324,7 +340,7 @@ def quiet_reason():
   try:
     if json.loads(run("hyprctl", "activeworkspace", "-j")).get("hasfullscreen"):
       return "something is fullscreen"
-  except ValueError:
+  except (ValueError, AttributeError):
     return "can't see the screen"
   return ""
 
@@ -352,7 +368,7 @@ def find(state):
   focus = ""
   try:
     focus = json.loads(run("hyprctl", "activewindow", "-j") or "{}").get("address", "")
-  except ValueError:
+  except (ValueError, AttributeError):
     pass
   for key, name, minutes, window in chats():
     if 20 <= minutes <= 60 and window != focus and key != state.get("chat") and state.get("chat_day") != day:
@@ -430,6 +446,8 @@ def hush(args):
     else:
       try:
         hours = min(max(float(word), 0.1), 168)
+        if not math.isfinite(hours):
+          raise ValueError
       except ValueError:
         return "Give a number of hours, off or on."
       state["quiet_until"] = time.time() + hours * 3600

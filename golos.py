@@ -243,12 +243,18 @@ class Golos(speaker.Speaker):
           if generation != self.generation:
             continue
           fresh = len(samples) and (not self.player or self.player.poll() is not None or playing != rate)
-          if fresh:
-            if self.player and self.player.poll() is None:
-              self.player.stdin.close()
-              self.player.wait()
-            self.player, playing = self.start(rate), rate
+          old = self.player if fresh else None
           player = self.player
+        if old and old.poll() is None:
+          # При смене частоты ждём остаток фразы без блокировки stop().
+          old.stdin.close()
+          old.wait()
+        if fresh:
+          with self.lock:
+            if generation != self.generation:
+              continue
+            self.player = player = self.start(rate)
+            playing = rate
         if fresh:
           player.stdin.write(bytes(4 * (rate * 200 // 1000)))
         for at in range(0, len(samples), max(1, rate // 4)):

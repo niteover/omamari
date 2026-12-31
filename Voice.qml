@@ -171,7 +171,9 @@ Item {
     if (locked) return false
     if (text.length > 20000) { notice = strings.t("mari.long"); return false }
     notice = ""
-    tell({ do: "type", text: text, about: about })
+    var command = { do: "type", text: text, about: about }
+    if ((!backend.ready && waiting.length >= 50) || JSON.stringify(command).length >= 80000) return false
+    tell(command)
     return true
   }
 
